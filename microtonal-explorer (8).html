@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microtonal Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cinzel+Decorative:wght@400;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  /* Wood palette */
+  --wood-dark:   #1a0e06;
+  --wood-mid:    #2e1a0a;
+  --wood-rich:   #3d2210;
+  --wood-warm:   #5c3318;
+  --wood-grain1: #271408;
+  --wood-grain2: #4a2814;
+  --wood-grain3: #6b3c1e;
+  --wood-light:  #8b5030;
+  --wood-pale:   #c4845a;
+
+  /* Glass */
+  --glass-bg:      rgba(255,240,220,0.07);
+  --glass-bg-dark: rgba(30,14,4,0.55);
+  --glass-border:  rgba(255,220,160,0.18);
+  --glass-shine:   rgba(255,245,220,0.09);
+  --glass-inset:   rgba(0,0,0,0.25);
+
+  /* Accents */
+  --gold:     #d4a84b;
+  --gold-dim: #8a6428;
+  --gold-glow:rgba(212,168,75,0.18);
+  --amber:    #f5cc80;
+  --rose:     #c06050;
+  --teal:     #4aaa9a;
+  --violet:   #9070c0;
+
+  /* Text */
+  --text:  #fff8f0;
+  --muted: #d4b890;
+  --faint: rgba(255,240,210,0.6);
+}
+
+/* ── Body: light elm base colour, grain comes from SVG ── */
+body {
+  font-family: 'EB Garamond', Georgia, serif;
+  background-color: #c8a050;
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before { content: none; }
+body::after  { content: none; }
+
+/* Full-screen SVG wood grain canvas sits behind everything */
+#woodGrain {
+  position: fixed; inset: 0; z-index: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 0 18px 40px; }
+
+/* ── Header ── */
+header {
+  padding: 22px 0 16px; text-align: center;
+  border-bottom: 1px solid rgba(200,140,60,0.2);
+  margin-bottom: 20px;
+}
+.app-title {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1.2rem, 3.5vw, 2rem);
+  color: var(--amber);
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.7), 0 0 40px rgba(212,168,75,0.25);
+}
+.app-sub { font-family: 'EB Garamond', serif;  color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+
+.layout { display: grid; grid-template-columns: 245px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 780px) { .layout { grid-template-columns: 1fr; } }
+
+/* ══════════════════════════════
+   GLASS MIXIN (shared)
+══════════════════════════════ */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255,235,180,0.1),
+    inset 0 -1px 0 rgba(0,0,0,0.2),
+    0 4px 24px rgba(0,0,0,0.45),
+    0 1px 2px rgba(0,0,0,0.3);
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  background: rgba(14,7,2,0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(180,110,40,0.22);
+  border-radius: 10px; overflow: hidden; position: sticky; top: 12px;
+  box-shadow: 0 6px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(220,160,60,0.08);
+}
+.sidebar-head {
+  background: rgba(255,200,100,0.06);
+  padding: 10px 14px;
+  font-family: 'Cinzel', serif; font-size: 0.66rem; letter-spacing: 0.18em;
+  color: var(--amber); text-transform: uppercase;
+  border-bottom: 1px solid rgba(180,110,40,0.18);
+}
+.region-row { display: flex; flex-wrap: wrap; gap: 4px; padding: 9px 11px; border-bottom: 1px solid rgba(120,70,20,0.2); }
+.reg-btn {
+  font-family: 'Cinzel', serif; font-size: 0.56rem; letter-spacing: 0.06em;
+  padding: 3px 8px; border: 1px solid rgba(160,100,40,0.3); border-radius: 20px;
+  background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s;
+}
+.reg-btn:hover, .reg-btn.on {
+  border-color: var(--gold); color: var(--amber);
+  background: rgba(212,168,75,0.12);
+  box-shadow: 0 0 8px rgba(212,168,75,0.15);
+}
+.scale-scroll { max-height: 560px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(180,100,30,0.3) transparent; }
+.grp-head { font-family: 'Cinzel', serif; font-size: 0.54rem; letter-spacing: 0.22em; color: rgba(180,130,70,0.55); padding: 9px 14px 2px; text-transform: uppercase; }
+.s-item { padding: 8px 14px; cursor: pointer; border-left: 2px solid transparent; transition: all 0.14s; }
+.s-item:hover { background: rgba(200,130,50,0.07); border-left-color: var(--gold-dim); }
+.s-item.on { background: rgba(212,168,75,0.1); border-left-color: var(--gold); }
+.s-name { font-family: 'Cinzel', serif; font-size: 0.76rem; color: var(--text); }
+.s-item.on .s-name { color: var(--amber); }
+.s-trad { font-size: 0.7rem; color: var(--muted);  margin-top: 1px; }
+
+/* ── Panel + Glass Cards ── */
+.panel { display: flex; flex-direction: column; gap: 13px; }
+
+.card {
+  background: rgba(12,6,1,0.78);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border: 1px solid rgba(200,150,60,0.22);
+  border-radius: 10px; padding: 16px 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,230,160,0.1),
+    inset 0 -1px 0 rgba(0,0,0,0.15),
+    0 4px 20px rgba(0,0,0,0.4);
+}
+
+.sc-title { font-family: 'Cinzel Decorative', serif; font-size: clamp(1rem, 2.2vw, 1.4rem); color: var(--amber); margin-bottom: 2px; text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+.sc-trad { font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--teal); margin-bottom: 8px; }
+.sc-desc { font-size: 0.93rem; color: var(--muted); line-height: 1.6;  }
+.sc-steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 10px; }
+.st-name { font-family: 'Cinzel', serif; font-size: 0.68rem; color: var(--text); }
+.st-int {
+  font-family: 'Cinzel', serif; font-size: 0.6rem; color: var(--muted);
+  padding: 2px 6px;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(160,100,30,0.25); border-radius: 3px;
+}
+
+/* ── Controls ── */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 13px 18px; }
+.cg { display: flex; align-items: center; gap: 6px; }
+.clabel { font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.13em; color: var(--muted); text-transform: uppercase; }
+
+select, .btn {
+  font-family: 'Cinzel', serif;
+  background: rgba(255,220,160,0.07);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(200,140,50,0.28);
+  color: var(--text);
+  padding: 5px 10px; border-radius: 5px; font-size: 0.7rem;
+  cursor: pointer; transition: all 0.15s; outline: none;
+  box-shadow: inset 0 1px 0 rgba(255,220,140,0.08), 0 1px 4px rgba(0,0,0,0.3);
+}
+select option { background: #2e1a0a; color: var(--text); }
+select:hover, .btn:hover {
+  border-color: var(--gold); color: var(--amber);
+  background: rgba(212,168,75,0.12);
+  box-shadow: 0 0 10px rgba(212,168,75,0.2), inset 0 1px 0 rgba(255,220,140,0.12);
+}
+.drone-btn { border-color: rgba(74,170,154,0.45); color: var(--teal); }
+.drone-btn:hover,.drone-btn.live { background:rgba(74,170,154,0.14)!important; border-color:var(--teal)!important; color:var(--teal)!important; box-shadow:0 0 10px rgba(74,170,154,0.2)!important; }
+.scl-btn { border-color:rgba(192,96,80,0.4); color:var(--rose); }
+.scl-btn:hover { background:rgba(192,96,80,0.12)!important; border-color:var(--rose)!important; }
+
+/* Export dropdown */
+.export-wrap { position: relative; }
+.export-menu {
+  display: none;
+  position: absolute; bottom: calc(100% + 6px); right: 0;
+  background: rgba(14,7,2,0.97);
+  border: 1px solid rgba(192,96,80,0.35);
+  border-radius: 7px; min-width: 290px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+  z-index: 100; overflow: hidden;
+}
+.export-menu.open { display: block; }
+.export-menu-head {
+  font-family: 'Cinzel', serif; font-size: 0.58rem; letter-spacing: 0.16em;
+  color: var(--rose); text-transform: uppercase;
+  padding: 8px 14px 6px; border-bottom: 1px solid rgba(192,96,80,0.2);
+  background: rgba(192,96,80,0.06);
+}
+.export-item {
+  width: 100%; display: flex; align-items: baseline; gap: 10px;
+  padding: 8px 14px; background: transparent;
+  border: none; border-bottom: 1px solid rgba(180,100,30,0.12);
+  cursor: pointer; transition: background 0.13s; text-align: left;
+}
+.export-item:last-child { border-bottom: none; }
+.export-item:hover { background: rgba(192,96,80,0.1); }
+.export-fmt {
+  font-family: 'Cinzel', serif; font-size: 0.68rem; font-weight: 600;
+  color: var(--amber); min-width: 72px; flex-shrink: 0;
+}
+.export-desc {
+  font-family: 'EB Garamond', Georgia, serif; font-size: 0.78rem;
+  color: var(--muted); line-height: 1.3;
+}
+.chord-btn { border-color:rgba(144,112,192,0.4); color:#c0a0f0; }
+.chord-btn:hover,.chord-btn.on { background:rgba(144,112,192,0.14)!important; border-color:var(--violet)!important; color:#d8c0ff!important; }
+.arp-btn { border-color:rgba(212,168,75,0.4); color:var(--gold); }
+.arp-btn.on { background:rgba(212,168,75,0.14)!important; }
+
+.oct-grp { display: flex; align-items: center; gap: 3px; }
+.oct-btn { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.oct-val {
+  font-family: 'Cinzel', serif; font-size: 0.7rem; color: var(--text);
+  padding: 3px 7px;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(160,100,30,0.3); border-radius: 4px; min-width: 24px; text-align: center;
+}
+.arp-strip {
+  display: none; align-items: center; gap: 9px; padding: 9px 18px;
+  background: rgba(212,168,75,0.04);
+  border-top: 1px solid rgba(180,120,40,0.15); flex-wrap: wrap;
+}
+.arp-strip.visible { display: flex; }
+.arp-mode-btn {
+  font-family: 'Cinzel', serif; font-size: 0.6rem; padding: 3px 9px;
+  border: 1px solid rgba(160,100,30,0.25); border-radius: 3px;
+  background: transparent; color: var(--muted); cursor: pointer; transition: all 0.14s;
+}
+.arp-mode-btn.on { border-color: var(--gold); color: var(--amber); background: rgba(212,168,75,0.1); }
+
+/* ── Keyboard ── */
+.kb-card {
+  background: rgba(10,4,1,0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(160,100,30,0.25);
+  border-radius: 10px; padding: 14px;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.5), 0 4px 20px rgba(0,0,0,0.4);
+}
+.kb-label { font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chord-indicator { font-size: 0.58rem; color: #c0a0f0; background: rgba(144,112,192,0.14); border: 1px solid rgba(144,112,192,0.35); border-radius: 3px; padding: 2px 7px; display: none; }
+.chord-indicator.visible { display: inline; }
+.keyboard { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+
+/* Wood keys — grain applied via inline SVG filter */
+.key {
+  flex-shrink: 0; width: 58px; height: 88px;
+  border-radius: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 8px; cursor: pointer;
+  transition: background 0.08s, transform 0.06s, box-shadow 0.1s;
+  position: relative; user-select: none; -webkit-user-select: none;
+  background:
+    linear-gradient(180deg,
+      rgba(255,230,160,0.18) 0%, rgba(220,180,100,0.06) 35%,
+      transparent 65%, rgba(0,0,0,0.20) 100%
+    ),
+    linear-gradient(180deg, #c89040 0%, #a87028 50%, #8a5518 100%);
+  border: 1px solid rgba(160,90,30,0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255,210,120,0.2),
+    inset 0 -2px 5px rgba(0,0,0,0.45),
+    0 3px 8px rgba(0,0,0,0.5);
+}
+.key:hover {
+  background:
+    linear-gradient(180deg, rgba(255,220,160,0.22) 0%, rgba(255,200,120,0.1) 40%, transparent 70%, rgba(0,0,0,0.1) 100%),
+    linear-gradient(180deg, #4a2a14 0%, #38200e 50%, #2e1a0a 100%);
+  border-color: rgba(200,140,50,0.55);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255,220,140,0.25), 0 5px 14px rgba(0,0,0,0.55);
+}
+.key.lit, .key.pressed {
+  background: linear-gradient(180deg, #e8b84a 0%, #c89430 40%, #a87820 100%);
+  border-color: #d4a84b;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(255,240,180,0.4), inset 0 -2px 4px rgba(0,0,0,0.3), 0 0 16px rgba(212,168,75,0.45);
+}
+.key.lit .k-name,.key.pressed .k-name,
+.key.lit .k-cents,.key.pressed .k-cents,
+.key.lit .k-hot,.key.pressed .k-hot { color: #1a0a00; }
+.key.chord-sel {
+  background: linear-gradient(180deg, rgba(180,130,255,0.3) 0%, rgba(120,80,200,0.2) 100%),
+              linear-gradient(180deg, #2a1840 0%, #1e1030 100%);
+  border-color: rgba(180,130,255,0.5);
+  box-shadow: 0 0 12px rgba(160,100,255,0.2);
+}
+.key.chord-sel .k-name { color: #e0c8ff; }
+.key.root-key { border-top: 3px solid var(--gold); }
+.key.fifth-key { border-top: 3px solid var(--teal); }
+.k-hot { position: absolute; top: 7px; font-family: 'Cinzel', serif; font-size: 0.55rem; color: rgba(180,130,70,0.5); }
+.k-name { font-family: 'Cinzel', serif; font-size: 0.75rem; color: var(--text); font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
+.k-cents { font-size: 0.58rem; color: var(--muted); margin-top: 2px; }
+@keyframes ripple { 0% { box-shadow: 0 0 0 0 rgba(212,168,75,0.6); } 100% { box-shadow: 0 0 0 16px rgba(212,168,75,0); } }
+.key.pressed { animation: ripple 0.45s ease-out; }
+.kb-hint { margin-top: 8px; font-size: 0.7rem; color: var(--muted);  text-align: center; }
+
+/* ── Cent viz ── */
+.cv-title { font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; margin-bottom: 11px; }
+.cv-rows { display: flex; flex-direction: column; gap: 6px; }
+.cv-row { display: flex; align-items: center; gap: 9px; }
+.cv-note { font-family: 'Cinzel', serif; font-size: 0.66rem; color: var(--text); width: 42px; text-align: right; flex-shrink: 0; }
+.cv-track { flex: 1; height: 3px; background: rgba(80,45,10,0.5); border-radius: 2px; position: relative; }
+.cv-mark { position: absolute; top: -5px; width: 13px; height: 13px; border-radius: 50%; transform: translateX(-50%); border: 2px solid rgba(20,10,3,0.8); }
+.cv-tick { position: absolute; top: -3px; width: 1px; height: 9px; background: rgba(160,100,30,0.2); }
+.cv-val { font-size: 0.6rem; color: var(--muted); width: 56px; flex-shrink: 0; }
+
+/* ══════════════════════════════════════
+   TUNER CARD — glass on wood
+══════════════════════════════════════ */
+.tuner-card {
+  background: rgba(12,5,1,0.80);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(220,160,60,0.22);
+  border-radius: 12px; overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255,230,160,0.12),
+    inset 0 -1px 0 rgba(0,0,0,0.2),
+    0 8px 32px rgba(0,0,0,0.5),
+    0 2px 4px rgba(0,0,0,0.35);
+}
+.tuner-head {
+  background: rgba(255,200,100,0.06);
+  padding: 10px 18px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  border-bottom: 1px solid rgba(200,140,50,0.18);
+}
+.tuner-title { font-family: 'Cinzel', serif; font-size: 0.65rem; letter-spacing: 0.17em; color: var(--amber); text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+
+.mic-btn { border-color: rgba(74,170,154,0.4); color: var(--teal); min-width: 120px; }
+.mic-btn:hover,.mic-btn.live { background:rgba(74,170,154,0.12)!important; border-color:var(--teal)!important; color:var(--teal)!important; box-shadow:0 0 12px rgba(74,170,154,0.22)!important; }
+.mic-btn.live { animation: pulse-teal 1.4s ease-in-out infinite; }
+@keyframes pulse-teal { 0%,100%{box-shadow:0 0 0 0 rgba(74,170,154,0.4);} 50%{box-shadow:0 0 0 7px rgba(74,170,154,0);} }
+
+.tuner-body { display: grid; grid-template-columns: 1fr 160px; gap: 0; }
+@media (max-width: 640px) { .tuner-body { grid-template-columns: 1fr; } }
+
+.tuner-dial-panel {
+  padding: 18px 18px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.dial-wrap { position: relative; width: 100%; max-width: 440px; aspect-ratio: 2 / 1.05; }
+.dial-svg { width: 100%; height: 100%; overflow: visible; }
+
+/* SVG text inside dial */
+.dial-scale-name { font-family: 'Cinzel Decorative', serif; font-size: clamp(0.65rem, 1.5vw, 0.95rem); fill: var(--amber); text-anchor: middle; }
+.dial-scale-trad { font-family: 'EB Garamond', serif; font-size: clamp(0.5rem, 1.1vw, 0.72rem); fill: #88c8b8; text-anchor: middle;  }
+.dial-status-text { font-family: 'Cinzel', serif; font-size: clamp(0.7rem, 1.6vw, 1rem); font-weight: 700; text-anchor: middle; }
+
+/* Note strip pills */
+.note-strip { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.note-pill {
+  font-family: 'Cinzel', serif; font-size: 0.64rem; padding: 3px 10px;
+  border: 1px solid rgba(160,100,30,0.3); border-radius: 20px;
+  background: rgba(0,0,0,0.2); color: var(--muted); cursor: pointer; transition: all 0.14s;
+  backdrop-filter: blur(4px);
+}
+.note-pill:hover { border-color: rgba(200,140,50,0.5); color: var(--text); }
+.note-pill.on {
+  border-color: var(--gold); color: var(--amber);
+  background: rgba(212,168,75,0.14);
+  box-shadow: 0 0 8px rgba(212,168,75,0.18);
+}
+
+/* Tuner stats */
+.tuner-stats {
+  padding: 18px 16px;
+  border-left: 1px solid rgba(180,110,30,0.2);
+  display: flex; flex-direction: column; gap: 12px; justify-content: center;
+}
+.t-stat { display: flex; flex-direction: column; gap: 2px; }
+.t-label { font-family: 'Cinzel', serif; font-size: 0.54rem; letter-spacing: 0.17em; color: var(--muted); text-transform: uppercase; }
+.t-val { font-family: 'Cinzel', serif; font-size: 1rem; color: var(--text); text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.t-val.gold { color: var(--amber); font-size: 1.1rem; }
+.t-val.teal { color: var(--teal); }
+.t-val.sm  { font-size: 0.78rem; }
+
+@keyframes in-tune { 0%,100%{filter:none} 50%{filter:drop-shadow(0 0 14px rgba(112,220,144,0.8));} }
+.in-tune-flash { animation: in-tune 0.5s ease; }
+
+/* toast */
+.scl-toast {
+  position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(18px);
+  background: rgba(30,15,4,0.85); backdrop-filter: blur(12px);
+  border: 1px solid var(--gold); color: var(--amber);
+  font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 0.1em;
+  padding: 8px 20px; border-radius: 6px; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s; z-index: 999;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5), 0 0 12px rgba(212,168,75,0.15);
+}
+.scl-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+footer { text-align: center; padding: 18px 0 8px; color: rgba(180,130,60,0.35); font-size: 0.8rem;  border-top: 1px solid rgba(160,100,30,0.18); margin-top: 24px; }
+
+.donate-btn {
+  display: inline-block; margin-top: 10px;
+  font-family: 'Cinzel', serif; font-size: 0.66rem; letter-spacing: 0.14em;
+  text-transform: uppercase; text-decoration: none;
+  padding: 7px 20px;
+  border: 1px solid rgba(74,170,154,0.55);
+  border-radius: 20px;
+  color: var(--teal);
+  background: rgba(74,170,154,0.08);
+  transition: all 0.2s;
+}
+.donate-btn:hover {
+  background: rgba(74,170,154,0.18);
+  border-color: var(--teal);
+  color: #90ead8;
+  box-shadow: 0 0 14px rgba(74,170,154,0.25);
+}
+
+/* ── Custom Scale Builder ── */
+.new-scale-btn {
+  width: 100%; padding: 9px 14px; font-family: 'Cinzel', serif;
+  font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase;
+  background: rgba(212,168,75,0.07); border: none;
+  border-top: 1px solid rgba(180,110,40,0.2); color: var(--gold);
+  cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.new-scale-btn:hover { background: rgba(212,168,75,0.15); color: var(--amber); }
+.modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 200;
+  background: rgba(5,3,1,0.80); backdrop-filter: blur(8px);
+  align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: rgba(14,7,2,0.97); border: 1px solid rgba(212,168,75,0.25);
+  border-radius: 12px; width: 100%; max-width: 660px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 16px 60px rgba(0,0,0,0.75);
+}
+.modal-head {
+  padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid rgba(180,110,30,0.22); background: rgba(255,200,90,0.04);
+}
+.modal-title { font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em; color: var(--amber); text-transform: uppercase; }
+.modal-close { background: transparent; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 2px 6px; }
+.modal-close:hover { color: var(--amber); }
+.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.arc-builder-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.arc-canvas-wrap { position: relative; width: 100%; max-width: 460px; aspect-ratio: 2 / 1.1; }
+#customArcSvg { width: 100%; height: 100%; overflow: visible; cursor: crosshair; display: block; }
+.arc-hint { font-size: 0.72rem; color: var(--muted); text-align: center; }
+.note-rows { display: flex; flex-direction: column; gap: 5px; }
+.note-row {
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(255,200,80,0.04); border: 1px solid rgba(180,110,30,0.18);
+  border-radius: 5px; padding: 5px 10px; transition: border-color 0.15s;
+}
+.note-row:hover { border-color: rgba(212,168,75,0.3); }
+.note-row-deg { font-family: 'Cinzel', serif; font-size: 0.58rem; color: var(--muted); width: 20px; flex-shrink: 0; }
+.note-row input[type=range] {
+  flex: 1; -webkit-appearance: none; appearance: none;
+  height: 3px; background: rgba(160,100,30,0.35); border-radius: 2px; outline: none; cursor: pointer;
+}
+.note-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--gold); cursor: pointer; box-shadow: 0 0 6px rgba(212,168,75,0.45);
+}
+.note-cents-inp {
+  width: 62px; background: rgba(0,0,0,0.3); border: 1px solid rgba(160,100,30,0.3);
+  border-radius: 4px; color: var(--text); font-family: 'Cinzel', serif; font-size: 0.68rem;
+  padding: 3px 6px; text-align: center; outline: none;
+}
+.note-cents-inp:focus { border-color: var(--gold); }
+.note-name-inp {
+  width: 50px; background: rgba(0,0,0,0.3); border: 1px solid rgba(160,100,30,0.3);
+  border-radius: 4px; color: var(--amber); font-family: 'Cinzel', serif; font-size: 0.68rem;
+  padding: 3px 6px; text-align: center; outline: none;
+}
+.note-name-inp:focus { border-color: var(--gold); }
+.note-row-del { background: transparent; border: none; color: rgba(192,80,80,0.4); font-size: 0.85rem; cursor: pointer; padding: 2px 4px; flex-shrink: 0; }
+.note-row-del:hover { color: var(--rose); }
+.add-note-btn {
+  align-self: flex-start; font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.1em;
+  padding: 5px 14px; background: transparent;
+  border: 1px dashed rgba(212,168,75,0.3); border-radius: 5px;
+  color: var(--muted); cursor: pointer; transition: all 0.15s;
+}
+.add-note-btn:hover { border-color: var(--gold); color: var(--amber); }
+.meta-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.meta-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+.meta-label { font-family: 'Cinzel', serif; font-size: 0.56rem; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
+.meta-inp {
+  background: rgba(0,0,0,0.3); border: 1px solid rgba(160,100,30,0.3);
+  border-radius: 5px; color: var(--text); font-family: 'EB Garamond', Georgia, serif;
+  font-size: 0.88rem; padding: 6px 10px; outline: none;
+}
+.meta-inp:focus { border-color: var(--gold); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+.save-btn {
+  font-family: 'Cinzel', serif; font-size: 0.68rem; letter-spacing: 0.1em;
+  padding: 7px 20px; background: rgba(212,168,75,0.14);
+  border: 1px solid var(--gold); border-radius: 5px; color: var(--amber); cursor: pointer; transition: all 0.15s;
+}
+.save-btn:hover { background: rgba(212,168,75,0.26); }
+.cancel-btn {
+  font-family: 'Cinzel', serif; font-size: 0.68rem; letter-spacing: 0.1em;
+  padding: 7px 16px; background: transparent;
+  border: 1px solid rgba(160,100,30,0.3); border-radius: 5px; color: var(--muted); cursor: pointer; transition: all 0.15s;
+}
+.cancel-btn:hover { border-color: var(--muted); color: var(--text); }
+.custom-badge {
+  font-size: 0.48rem; font-family: 'Cinzel', serif; letter-spacing: 0.08em;
+  padding: 1px 5px; border-radius: 3px; background: rgba(212,168,75,0.15);
+  border: 1px solid rgba(212,168,75,0.35); color: var(--gold);
+  vertical-align: middle; margin-left: 5px;
+}
+.edit-scale-btn {
+  float: right; font-family: 'Cinzel', serif; font-size: 0.55rem; letter-spacing: 0.06em;
+  padding: 2px 8px; background: transparent; border: 1px solid rgba(160,100,30,0.3);
+  border-radius: 3px; color: var(--muted); cursor: pointer; transition: all 0.14s; margin-top: 2px;
+}
+.edit-scale-btn:hover { border-color: var(--gold); color: var(--amber); }
+</style>
+</head>
+<body>
+<!-- ══ REALISTIC SVG WOOD GRAIN — light elm / olive style ══ -->
+<svg id="woodGrain" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+
+    <!-- ── MAIN GRAIN FILTER ──
+         Long anisotropic turbulence + heavy displacement = dramatic sweeping lines -->
+    <filter id="wf" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+
+      <!-- Ring structure: very elongated frequency for long flowing bands -->
+      <feTurbulence type="turbulence"
+        baseFrequency="0.007 0.0012"
+        numOctaves="6" seed="19" result="rings"/>
+
+      <!-- Warp map: separate turbulence drives the dramatic curves -->
+      <feTurbulence type="turbulence"
+        baseFrequency="0.005 0.0018"
+        numOctaves="4" seed="41" result="warpMap"/>
+
+      <!-- Heavy displacement creates the sweeping, bending grain lines -->
+      <feDisplacementMap in="rings" in2="warpMap"
+        scale="110" xChannelSelector="R" yChannelSelector="G"
+        result="swept"/>
+
+      <!-- Second gentle warp pass for the secondary undulation -->
+      <feTurbulence type="fractalNoise"
+        baseFrequency="0.003 0.001"
+        numOctaves="3" seed="7" result="warp2"/>
+      <feDisplacementMap in="swept" in2="warp2"
+        scale="40" xChannelSelector="G" yChannelSelector="R"
+        result="swept2"/>
+
+      <!-- Map the noise to light-elm colour palette:
+           dark peaks → dark grain lines, mid → honey, troughs → cream -->
+      <feComponentTransfer in="swept2" result="coloured">
+        <!-- R channel: light honey to dark brown range -->
+        <feFuncR type="table" tableValues="0.82 0.76 0.65 0.50 0.32 0.20 0.32 0.58 0.72 0.80"/>
+        <!-- G channel -->
+        <feFuncG type="table" tableValues="0.70 0.62 0.50 0.36 0.20 0.11 0.19 0.42 0.58 0.66"/>
+        <!-- B channel: keep warm, minimal blue -->
+        <feFuncB type="table" tableValues="0.32 0.26 0.18 0.10 0.05 0.02 0.06 0.16 0.24 0.28"/>
+        <feFuncA type="linear" slope="1" intercept="0"/>
+      </feComponentTransfer>
+
+      <!-- Sharpen the grain contrast slightly -->
+      <feConvolveMatrix order="3" kernelMatrix="0 -0.15 0  -0.15 1.6 -0.15  0 -0.15 0"
+        in="coloured" result="sharpened" preserveAlpha="true"/>
+    </filter>
+
+    <!-- ── FINE GRAIN LINES overlay — thin dark streaks ── -->
+    <filter id="fineLines" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise"
+        baseFrequency="0.0 2.2"
+        numOctaves="1" seed="33" result="micro"/>
+      <feColorMatrix type="matrix" in="micro"
+        values="0 0 0 0 0.18
+                0 0 0 0 0.07
+                0 0 0 0 0.01
+                0 4.5 0 0 -3.0"/>
+    </filter>
+
+    <!-- ── KNOT FILTER — tight radial swirl ── -->
+    <filter id="knotF" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feTurbulence type="turbulence"
+        baseFrequency="0.04 0.04"
+        numOctaves="5" seed="88" result="kn"/>
+      <feDisplacementMap in="kn" in2="kn"
+        scale="22" xChannelSelector="R" yChannelSelector="G"
+        result="kd"/>
+      <feColorMatrix type="matrix" in="kd"
+        values="0 0 0 0 0.25
+                0 0 0 0 0.10
+                0 0 0 0 0.02
+                4 2 0 0 -4.0"/>
+      <feGaussianBlur stdDeviation="1.5"/>
+    </filter>
+
+    <!-- Radial sweep gradient that pulls grain toward centre -->
+    <radialGradient id="centreLight" cx="50%" cy="46%" r="50%">
+      <stop offset="0%"   stop-color="#f0d898" stop-opacity="0.22"/>
+      <stop offset="45%"  stop-color="#d4a040" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#6b3010" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <radialGradient id="vign" cx="50%" cy="48%" r="75%">
+      <stop offset="0%"   stop-color="#000" stop-opacity="0"/>
+      <stop offset="55%"  stop-color="#000" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0.42"/>
+    </radialGradient>
+
+  </defs>
+
+  <!-- Base: light cream-honey -->
+  <rect width="100%" height="100%" fill="#dbb864"/>
+
+  <!-- Main grain texture -->
+  <rect width="100%" height="100%" fill="white" filter="url(#wf)" opacity="1"/>
+
+  <!-- Fine grain line overlay -->
+  <rect width="100%" height="100%" fill="white" filter="url(#fineLines)" opacity="0.35"/>
+
+  <!-- Knots — positioned at organic locations -->
+  <ellipse cx="50%" cy="6%"   rx="95"  ry="55"   fill="white" filter="url(#knotF)" opacity="0.55"/>
+  <ellipse cx="50%" cy="94%"  rx="100" ry="60"   fill="white" filter="url(#knotF)" opacity="0.50"/>
+  <ellipse cx="18%" cy="42%"  rx="70"  ry="45"   fill="white" filter="url(#knotF)" opacity="0.42"/>
+  <ellipse cx="82%" cy="55%"  rx="65"  ry="40"   fill="white" filter="url(#knotF)" opacity="0.38"/>
+  <ellipse cx="50%" cy="50%"  rx="130" ry="80"   fill="white" filter="url(#knotF)" opacity="0.22"/>
+
+  <!-- Centre highlight — the bright convergence point like in the photo -->
+  <rect width="100%" height="100%" fill="url(#centreLight)"/>
+
+  <!-- Vignette -->
+  <rect width="100%" height="100%" fill="url(#vign)"/>
+
+  <!-- Very subtle overall warm tint to unify -->
+  <rect width="100%" height="100%" fill="rgba(180,100,20,0.04)"/>
+</svg>
+<div class="wrap">
+  <header>
+    <div class="app-title">Microtonal Explorer</div>
+    <div class="app-sub">Middle East · Persia · India · Turkey · Ethiopia · Thailand · Africa · Southeast Asia · Beyond</div>
+    <a href="https://paypal.me/celseymcfadden" target="_blank" rel="noopener" class="donate-btn">♡ Donate</a>
+  </header>
+
+  <div class="layout">
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar-head">Scales</div>
+      <div class="region-row" id="regionRow"></div>
+      <div class="scale-scroll" id="scaleScroll"></div>
+      <button class="new-scale-btn" id="newScaleBtn">✦ Build Custom Scale</button>
+    </aside>
+
+    <!-- ── Custom Scale Modal ── -->
+    <div class="modal-overlay" id="scaleModal">
+      <div class="modal">
+        <div class="modal-head">
+          <span class="modal-title" id="modalTitle">✦ Build Custom Scale</span>
+          <button class="modal-close" id="modalClose">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <!-- Arc visualiser -->
+          <div class="arc-builder-wrap">
+            <div class="arc-canvas-wrap">
+              <svg id="customArcSvg" viewBox="0 0 460 250" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 30 238 A 200 200 0 0 1 430 238" fill="none" stroke="rgba(10,5,1,0.95)" stroke-width="36" stroke-linecap="round"/>
+                <path d="M 30 238 A 200 200 0 0 1 430 238" fill="none" stroke="rgba(212,168,75,0.05)" stroke-width="30" stroke-linecap="round"/>
+                <g id="arcTicks"></g>
+                <g id="arcDots"></g>
+                <text x="28" y="248" font-family="Cinzel,serif" font-size="9" fill="rgba(160,110,30,0.5)" text-anchor="middle">0¢</text>
+                <text x="230" y="28" font-family="Cinzel,serif" font-size="9" fill="rgba(160,110,30,0.5)" text-anchor="middle">600¢</text>
+                <text x="432" y="248" font-family="Cinzel,serif" font-size="9" fill="rgba(160,110,30,0.5)" text-anchor="middle">1200¢</text>
+              </svg>
+            </div>
+            <div class="arc-hint">Click on the arc to add a note · drag dots to adjust · notes snap to quarter-tones</div>
+          </div>
+
+          <!-- Meta fields -->
+          <div class="meta-fields">
+            <div class="meta-field">
+              <span class="meta-label">Scale Name</span>
+              <input class="meta-inp" id="customName" type="text" placeholder="My Scale" maxlength="40"/>
+            </div>
+            <div class="meta-field">
+              <span class="meta-label">Tradition / Origin</span>
+              <input class="meta-inp" id="customTrad" type="text" placeholder="e.g. Experimental" maxlength="40"/>
+            </div>
+          </div>
+
+          <!-- Note rows -->
+          <div class="note-rows" id="noteRows"></div>
+          <button class="add-note-btn" id="addNoteBtn">+ Add Note</button>
+
+          <div class="modal-actions">
+            <button class="cancel-btn" id="modalCancel">Cancel</button>
+            <button class="save-btn" id="modalSave">Save to My Scales</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+
+      <!-- ══ TUNER — TOP ══ -->
+      <div class="tuner-card">
+        <div class="tuner-head">
+          <span class="tuner-title">🎚 Scale Tuner</span>
+          <button class="btn mic-btn" id="micBtn">🎙 Start Listening</button>
+        </div>
+        <div class="tuner-body">
+          <!-- Big dial -->
+          <div class="tuner-dial-panel">
+            <div class="dial-wrap" id="dialWrap">
+              <svg id="dialSvg" class="dial-svg" viewBox="0 0 440 240" xmlns="http://www.w3.org/2000/svg">
+                <!-- wood backing arc -->
+                <path d="M 30 228 A 190 190 0 0 1 410 228" fill="none" stroke="rgba(20,9,2,0.92)" stroke-width="36" stroke-linecap="round"/>
+                <!-- glass shimmer on arc -->
+                <path d="M 30 228 A 190 190 0 0 1 410 228" fill="none" stroke="rgba(255,210,130,0.06)" stroke-width="32" stroke-linecap="round"/>
+                <!-- inner shadow arc -->
+                <path d="M 32 228 A 188 188 0 0 1 408 228" fill="none" stroke="rgba(0,0,0,0.3)" stroke-width="28" stroke-linecap="round"/>
+                <!-- dynamic layers -->
+                <g id="dialSemitones"></g>
+                <g id="dialScaleMarkers"></g>
+                <!-- centre info text -->
+                <text id="dialScaleName" class="dial-scale-name" x="220" y="176"></text>
+                <text id="dialScaleTrad" class="dial-scale-trad"  x="220" y="194"></text>
+                <text id="dialStatus"    class="dial-status-text" x="220" y="222" fill="rgba(180,130,70,0.6)"></text>
+                <!-- edge labels -->
+                <text x="22"  y="234" font-family="Cinzel,serif" font-size="10" fill="rgba(160,100,40,0.5)" text-anchor="middle">0¢</text>
+                <text x="220" y="22"  font-family="Cinzel,serif" font-size="10" fill="rgba(160,100,40,0.5)" text-anchor="middle">600¢</text>
+                <text x="418" y="234" font-family="Cinzel,serif" font-size="10" fill="rgba(160,100,40,0.5)" text-anchor="middle">1200¢</text>
+                <!-- needle -->
+                <g id="dialNeedle" style="transform-origin:220px 228px; transform:rotate(-90deg);">
+                  <line x1="220" y1="228" x2="220" y2="58" stroke="#d4a84b" stroke-width="2.5" stroke-linecap="round" opacity="0.95"/>
+                  <circle cx="220" cy="228" r="6"  fill="#d4a84b"/>
+                  <circle cx="220" cy="228" r="3"  fill="#1a0900"/>
+                </g>
+              </svg>
+            </div>
+            <!-- Note selector strip -->
+            <div class="note-strip" id="tunerNoteGrid"></div>
+          </div>
+
+          <!-- Stats -->
+          <div class="tuner-stats">
+            <div class="t-stat">
+              <span class="t-label">Target Note</span>
+              <span class="t-val gold" id="tunerTargetNote">—</span>
+            </div>
+            <div class="t-stat">
+              <span class="t-label">Target Freq</span>
+              <span class="t-val teal" id="tunerTargetHz">— Hz</span>
+            </div>
+            <div class="t-stat">
+              <span class="t-label">Detected</span>
+              <span class="t-val" id="tunerDetectedHz">— Hz</span>
+            </div>
+            <div class="t-stat">
+              <span class="t-label">Nearest Degree</span>
+              <span class="t-val sm" id="tunerNearestNote">—</span>
+            </div>
+            <div class="t-stat">
+              <span class="t-label">Deviation</span>
+              <span class="t-val" id="tunerDeviation">— ¢</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scale info -->
+      <div class="card">
+        <div class="sc-title" id="scTitle">—</div>
+        <div class="sc-trad" id="scTrad">—</div>
+        <div class="sc-desc" id="scDesc">Select a scale from the list to begin playing.</div>
+        <div class="sc-steps" id="scSteps"></div>
+      </div>
+
+      <!-- Controls -->
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="controls">
+          <div class="cg"><span class="clabel">Root</span><select id="rootSel"></select></div>
+          <div class="cg">
+            <span class="clabel">Voice</span>
+            <select id="voiceSel">
+              <option value="oud">Oud</option>
+              <option value="sitar">Sitar</option>
+              <option value="flute">Flute</option>
+              <option value="bells">Bells</option>
+              <option value="sine">Sine</option>
+            </select>
+          </div>
+          <div class="cg">
+            <span class="clabel">Oct</span>
+            <div class="oct-grp">
+              <button class="btn oct-btn" id="octDn">▼</button>
+              <div class="oct-val" id="octVal">4</div>
+              <button class="btn oct-btn" id="octUp">▲</button>
+            </div>
+          </div>
+          <button class="btn drone-btn" id="droneBtn">♩ Drone</button>
+          <button class="btn chord-btn" id="chordBtn">⊕ Chord</button>
+          <button class="btn arp-btn"   id="arpBtn">↻ Arpeggio</button>
+          <div class="export-wrap" id="exportWrap">
+            <button class="btn scl-btn" id="exportBtn">↓ Export ▾</button>
+            <div class="export-menu" id="exportMenu">
+              <div class="export-menu-head">Export for DAW</div>
+              <button class="export-item" data-fmt="scl">
+                <span class="export-fmt">.scl</span>
+                <span class="export-desc">Scala — Surge XT, Sforzando, most microtonal synths</span>
+              </button>
+              <button class="export-item" data-fmt="tun">
+                <span class="export-fmt">.tun</span>
+                <span class="export-desc">AnaMark TUN — wide VST support, reaTune, Zebra</span>
+              </button>
+              <button class="export-item" data-fmt="kbm">
+                <span class="export-fmt">.kbm</span>
+                <span class="export-desc">Keyboard Map — companion file for .scl (maps to MIDI keys)</span>
+              </button>
+              <button class="export-item" data-fmt="mts">
+                <span class="export-fmt">.mid (MTS)</span>
+                <span class="export-desc">MIDI Tuning Standard SysEx — hardware synths, Kontakt</span>
+              </button>
+              <button class="export-item" data-fmt="txt">
+                <span class="export-fmt">.txt (Cents)</span>
+                <span class="export-desc">Plain cent values — manual entry in Europa, Massive, etc.</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="arp-strip" id="arpStrip">
+          <span class="clabel">Speed</span>
+          <select id="arpSpeed">
+            <option value="700">Slow</option>
+            <option value="320" selected>Medium</option>
+            <option value="160">Fast</option>
+            <option value="80">Very Fast</option>
+          </select>
+          <span class="clabel" style="margin-left:6px;">Pattern</span>
+          <button class="arp-mode-btn on" data-mode="up">Up</button>
+          <button class="arp-mode-btn" data-mode="down">Down</button>
+          <button class="arp-mode-btn" data-mode="updown">Up–Down</button>
+          <button class="arp-mode-btn" data-mode="random">Random</button>
+        </div>
+      </div>
+
+      <!-- Keyboard -->
+      <div class="kb-card">
+        <div class="kb-label">
+          Playable Keyboard
+          <span class="chord-indicator" id="chordIndicator">Chord Mode — select notes · Space to play</span>
+        </div>
+        <div class="keyboard" id="keyboard"></div>
+        <div class="kb-hint" id="kbHint">Click keys · keyboard: <strong>A S D F G H J K · Q W E R T Y U I</strong></div>
+      </div>
+
+      <!-- Interval map -->
+      <div class="card">
+        <div class="cv-title">Interval Map · Cents from Root (ticks = 12-TET semitones)</div>
+        <div class="cv-rows" id="cvRows"></div>
+      </div>
+
+    </div><!-- /panel -->
+  </div>
+
+  <footer>Explore the infinite — every tradition has its own map of tonal space</footer>
+</div>
+<div class="scl-toast" id="sclToast">Scala file downloaded ✓</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SCALE DATA
+// ═══════════════════════════════════════════
+const SCALES = [
+  {id:'rast',name:'Maqam Rast',trad:'Arabic / Turkish',region:'Middle East',desc:'One of the foundational maqamat, Rast (meaning "correct") is centred on neutral thirds at the 3rd and 7th degrees. Its openness makes it the starting point for learning the Arabic tonal system.',cents:[0,204,350,498,702,906,1050,1200],names:['Do','Re','Mi½♭','Fa','Sol','La','Si½♭','Do']},
+  {id:'bayati',name:'Maqam Bayati',trad:'Arabic',region:'Middle East',desc:'Perhaps the most emotionally immediate maqam, Bayati opens with a compressed minor second rising to a neutral tone. Its sound conjures longing, depth, and aching beauty heard across the entire Arab world.',cents:[0,150,300,498,702,800,1000,1200],names:['D','E½♭','F','G','A','B♭','C','D']},
+  {id:'hijaz',name:'Maqam Hijaz',trad:'Arabic / Turkish',region:'Middle East',desc:'Named for the Hijaz region of Arabia, this maqam\'s dramatic augmented seconds create the exotic, desert-evening atmosphere widely recognized in world music.',cents:[0,100,400,498,702,800,1000,1200],names:['D','E♭','F#','G','A','B♭','C','D']},
+  {id:'nahawand',name:'Maqam Nahawand',trad:'Arabic',region:'Middle East',desc:'A bridge between Eastern and Western tonality, Nahawand closely resembles the harmonic minor scale. Warm yet unmistakably Arabic in phrasing, beloved in Egyptian and Lebanese classical music.',cents:[0,200,300,498,702,800,1100,1200],names:['C','D','E♭','F','G','A♭','B','C']},
+  {id:'sikah',name:'Maqam Sikah',trad:'Arabic',region:'Middle East',desc:'Built on a neutral third above the tonic, Sikah embodies the most characteristic quarter-tone colouring. Its floating ambiguity makes it spiritually resonant in Sufi and religious music.',cents:[0,150,350,498,700,850,1050,1200],names:['E½♭','F#½♭','G#½♭','A','B','C#½♭','D#½♭','E½♭']},
+  {id:'saba',name:'Maqam Saba',trad:'Arabic',region:'Middle East',desc:'Saba is among the most sorrowful of all maqamat. Its compressed chromatic lower tetrachord with a diminished fifth creates an almost unbearable sense of lamentation and grief.',cents:[0,150,300,400,600,702,950,1200],names:['D','E½♭','F','F#','A♭','A','C½♭','D']},
+  {id:'quarter24',name:'Arabic 24-TET',trad:'Arabic Theory',region:'Middle East',desc:'Modern Arabic theory standardized a 24-tone equal temperament (50-cent steps) to represent all quarter-tone inflections — the full chromatic space from which all Arabic maqamat are drawn.',cents:[0,50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],names:['C','C½#','C#','D♭½','D','D½#','D#','E♭½','E','E½#','F','F½#','F#','G♭½','G','G½#','G#','A♭½','A','A½#','A#','B♭½','B','B½#','C']},
+  {id:'ussak',name:'Makam Uşşak',trad:'Turkish Classical',region:'Turkish',desc:'One of the oldest and most beloved Turkish makamlar. Its characteristic neutral second is tender, introspective, and associated with longing.',cents:[0,150,300,498,702,800,1000,1200],names:['D','E½♭','F','G','A','B♭','C','D']},
+  {id:'hicaz_kar',name:'Makam Hicaz Kâr',trad:'Turkish Classical',region:'Turkish',desc:'A powerful Turkish makam combining two Hijaz-type tetrachords, creating symmetrical augmented seconds both low and high. Its dramatic sweep is widely used in Ottoman classical and religious music.',cents:[0,100,400,500,700,800,1100,1200],names:['C','D♭','E','F','G','A♭','B','C']},
+  {id:'nihavend',name:'Makam Nihavend',trad:'Turkish Classical',region:'Turkish',desc:'The Turkish equivalent of the natural minor with a leading tone. Nihavend has a lush, romantic character bridging Ottoman classical music with Western sensibility.',cents:[0,200,300,500,700,800,1100,1200],names:['C','D','E♭','F','G','A♭','B','C']},
+  {id:'kurdi',name:'Makam Kürdî',trad:'Turkish Classical',region:'Turkish',desc:'Named for the Kurdish people, Kürdî has a pure, austere quality built on a Phrygian-type tetrachord. Its simplicity and directness make it deeply expressive.',cents:[0,100,300,500,700,800,1000,1200],names:['D','E♭','F','G','A','B♭','C','D']},
+  {id:'huzzam',name:'Makam Hüzzam',trad:'Turkish Classical',region:'Turkish',desc:'One of the most spiritually elevated makamlar in Ottoman music, closely associated with Sufi devotional practice. Its augmented fourth and neutral tones create a transcendent quality.',cents:[0,150,350,600,700,850,1050,1200],names:['E½♭','F#½♭','G#½♭','A#','B','C#½♭','D#½♭','E½♭']},
+  {id:'sehnaz',name:'Makam Şehnaz',trad:'Turkish Classical',region:'Turkish',desc:'A stately, regal makam ("the king\'s voice") combining a major lower tetrachord with a Hijaz upper section, creating a majestic and commanding sound.',cents:[0,200,400,500,700,800,1100,1200],names:['G','A','B','C','D','E♭','F#','G']},
+  {id:'shur',name:'Dastgah Shur',trad:'Persian (Iranian)',region:'Persian',desc:'The most important dastgah in Persian classical music. Shur is melancholic, reflective, and deeply lyrical. The characteristic koron second gives it a sound unlike anything in Arabic or Western traditions.',cents:[0,150,350,500,700,800,1000,1200],names:['D','E♭♭','F','G','A','B♭','C','D']},
+  {id:'chahargah',name:'Dastgah Chahargah',trad:'Persian (Iranian)',region:'Persian',desc:'Chahargah ("fourth place") is bold, energetic, and dramatic. Its neutral second and augmented second create a sound of fierce intensity used in Persian epic and martial repertoire.',cents:[0,200,350,500,700,900,1050,1200],names:['C','D','E♭♭','F','G','A','B♭♭','C']},
+  {id:'homayoun',name:'Dastgah Homayoun',trad:'Persian (Iranian)',region:'Persian',desc:'Homayoun ("regal, auspicious") begins as a harmonic minor with a koron second, blending grandeur with melancholy. Its majestic opening makes it a vehicle for profound musical storytelling.',cents:[0,200,300,500,700,800,1100,1200],names:['C','D','E♭','F','G','A♭','B','C']},
+  {id:'segah',name:'Dastgah Segah',trad:'Persian (Iranian)',region:'Persian',desc:'Segah ("third place") floats on a neutral root, creating an otherworldly, shimmering ambiguity. One of the most distinctly Persian dastgah, with an ethereal quality that resists Western categorization.',cents:[0,150,350,500,700,850,1050,1200],names:['E½♭','F#½♭','G#½♭','A','B','C#½♭','D#½♭','E½♭']},
+  {id:'bhairav',name:'Raga Bhairav',trad:'Hindustani Classical',region:'Indian',desc:'A profound pre-dawn raga associated with Lord Shiva. Flat second and sixth with raised third create vast, still, devotional space. Traditionally sung at sunrise.',cents:[0,100,400,500,700,800,1100,1200],names:['Sa','Re♭','Ga','Ma','Pa','Dha♭','Ni','Sa']},
+  {id:'yaman',name:'Raga Yaman',trad:'Hindustani Classical',region:'Indian',desc:'An evening raga of beauty, romance, and expansiveness. The sharp (tivra) Ma gives Yaman its distinctive yearning quality — a complete, luminous world in seven notes.',cents:[0,200,400,600,700,900,1100,1200],names:['Sa','Re','Ga','Ma#','Pa','Dha','Ni','Sa']},
+  {id:'bhairavi',name:'Raga Bhairavi',trad:'Hindustani Classical',region:'Indian',desc:'The traditional closing raga of any concert, Bhairavi is an ocean of pathos and tenderness. All four variable degrees are flat, suffusing every phrase with deep emotion.',cents:[0,100,300,500,700,800,1000,1200],names:['Sa','Re♭','Ga♭','Ma','Pa','Dha♭','Ni♭','Sa']},
+  {id:'todi',name:'Raga Todi',trad:'Hindustani Classical',region:'Indian',desc:'One of the most complex and revered morning ragas. Flat second, flat third, sharp fourth and flat sixth — a constellation of tones requiring lifetimes of mastery.',cents:[0,100,300,600,700,800,1100,1200],names:['Sa','Re♭','Ga♭','Ma#','Pa','Dha♭','Ni','Sa']},
+  {id:'darbari',name:'Raga Darbari Kanada',trad:'Hindustani Classical',region:'Indian',desc:'A late-night raga of immense gravitas associated with the Mughal court. Its slowly oscillating flat third and sixth create a regal, deeply meditative atmosphere.',cents:[0,200,270,498,702,770,1000,1200],names:['Sa','Re','Ga♭♭','Ma','Pa','Dha♭♭','Ni♭','Sa']},
+  {id:'tizita_maj',name:'Tizita (Major)',trad:'Ethiopian',region:'Ethiopian',desc:'Tizita means "memory" or "longing" — the blues of Ethiopia. The major variant has a bright, bittersweet quality, like remembering happiness tinged with sadness.',cents:[0,200,400,700,900,1200],names:['Do','Re','Mi','Sol','La','Do']},
+  {id:'tizita_min',name:'Tizita (Minor)',trad:'Ethiopian',region:'Ethiopian',desc:'The minor Tizita is deeper and more openly sorrowful. Ethiopian jazz artists like Mulatu Astatke used it to bridge African and Western sounds.',cents:[0,200,300,700,800,1200],names:['Do','Re','Mi♭','Sol','La♭','Do']},
+  {id:'ambassel',name:'Ambassel',trad:'Ethiopian (Amhara)',region:'Ethiopian',desc:'Named for a mountain fortress in Ethiopia, Ambassel is a pentatonic scale with a deeply meditative, ceremonial quality associated with praise songs and devotional music.',cents:[0,150,500,700,850,1200],names:['1','2♭','4','5','6♭','8']},
+  {id:'anchihoye',name:'Anchihoye',trad:'Ethiopian',region:'Ethiopian',desc:'Anchihoye has a bright, energetic character with a distinctive raised second and fourth. Used in celebratory and dance music across Ethiopian traditions.',cents:[0,300,500,700,1000,1200],names:['1','3♭','4','5','7♭','8']},
+  {id:'bati',name:'Bati',trad:'Ethiopian (Oromo / Amhara)',region:'Ethiopian',desc:'One of the most widely used scales in Ethiopian music, appearing in both Oromo and Amhara traditions. Warm and folk-like, it lends itself naturally to call-and-response singing.',cents:[0,200,350,700,900,1200],names:['1','2','3♭♭','5','6','8']},
+  {id:'thai_penta',name:'Thai Pentatonic (Ranat)',trad:'Thai Classical',region:'Thai',desc:'Thai classical music uses seven approximately equal steps of ~171 cents — closer to 7-TET than any Western system. This pentatonic subset has a shimmering, palace-music quality.',cents:[0,171,343,686,857,1200],names:['1','2','3','5','6','8']},
+  {id:'thai_7tet',name:'Thai 7-TET (Full)',trad:'Thai Classical',region:'Thai',desc:'The full seven-note Thai equal temperament. Steps of ~171 cents create a dreamlike, floating ambiguity that Western ears find deeply unusual.',cents:[0,171,343,514,686,857,1029,1200],names:['1','2','3','4','5','6','7','8']},
+  {id:'phleng_thai',name:'Thai Modal (Thang Klang)',trad:'Thai Classical',region:'Thai',desc:'A heptatonic modal scale from the Thai classical system, used in piphat ensemble music. Its lustrous, slightly uneven tuning is characteristic of traditional instruments.',cents:[0,180,360,520,700,880,1060,1200],names:['ทา','ทิ','ทู','เท','โท','ทุ','โทน','ทา']},
+  {id:'mbira',name:'Mbira (Shona)',trad:'Zimbabwean (Shona)',region:'African',desc:'The mbira dzavadzimu ("voice of the ancestors") is tuned to a unique pentatonic scale varying between instrument makers. Its hypnotic, cyclical quality anchors all-night bira ceremonies.',cents:[0,220,498,720,969,1200],names:['L1','L2','R1','R2','R3','L1']},
+  {id:'balafon',name:'Balafon (Mandinka)',trad:'West African (Mandinka)',region:'African',desc:'The balafon is the xylophone of West African griot musicians. Mandinka tunings vary by lineage. Wide, buzzing intervals give the balafon its unmistakable resonant power.',cents:[0,185,380,560,760,940,1140,1200],names:['1','2','3','4','5','6','7','8']},
+  {id:'ngoni',name:'Ngoni (Bambara)',trad:'West African (Mali)',region:'African',desc:'The ngoni lute of the Bambara is tuned to a pentatonic scale with markedly wide steps. Its rough, buzzing timbre and asymmetric tuning — the ancestral voice behind the blues guitar.',cents:[0,240,480,740,980,1200],names:['1','2','3','5','6','8']},
+  {id:'kora',name:'Kora (Jaliya)',trad:'West African (Mande Jaliya)',region:'African',desc:'The kora\'s 21 strings span several pentatonic modes within a diatonic framework. This standard griot tuning is spacious, harp-like, and profoundly ancient.',cents:[0,200,400,500,700,900,1100,1200],names:['1','2','3','4','5','6','7','8']},
+  {id:'slendro',name:'Slendro',trad:'Javanese Gamelan',region:'Southeast Asian',desc:'One of two gamelan tuning systems, Slendro divides the octave into five roughly equal steps. Each gamelan is unique. Its bright, open sound evokes ceremony and community.',cents:[0,240,480,720,960,1200],names:['Barang','Gulu','Dada','Lima','Nem','Barang']},
+  {id:'pelog',name:'Pelog',trad:'Javanese Gamelan',region:'Southeast Asian',desc:'The seven-tone gamelan system with highly irregular step sizes. Its asymmetrical structure gives it a mysterious, ritualistic quality unlike any equal-tempered system.',cents:[0,120,270,540,680,785,950,1200],names:['Panunggul','Gulu','Dada','Pelog','Lima','Nem','Barang','Panunggul']},
+  {id:'byzantine',name:'Byzantine (Hijaz Kar)',trad:'Byzantine / Greek Orthodox',region:'Mediterranean',desc:'Used in Byzantine liturgical chant for centuries, this scale features two symmetrical augmented seconds flanking a central minor second — dramatic, sacred, and ancient.',cents:[0,100,400,500,700,800,1100,1200],names:['C','D♭','E','F','G','A♭','B','C']},
+  {id:'phrygian_dominant',name:'Phrygian Dominant',trad:'Flamenco / Andalusian',region:'Mediterranean',desc:'The backbone of Flamenco harmony. The Phrygian Dominant descends through the augmented second between flat-2nd and major 3rd, carrying the heat, passion, and grief of Andalusian music.',cents:[0,100,400,500,700,800,1000,1200],names:['E','F','G#','A','B','C','D','E']},
+  {id:'just_major',name:'Just Intonation Major',trad:'Western Microtonal',region:'Western',desc:'Based on pure integer frequency ratios (5-limit), just intonation makes chords ring with supernatural resonance. The major third (5:4) is noticeably sweeter than in equal temperament.',cents:[0,203.9,386.3,498.0,702.0,884.4,1088.3,1200],names:['1/1','9/8','5/4','4/3','3/2','5/3','15/8','2/1']},
+  {id:'pythagorean',name:'Pythagorean Tuning',trad:'Western Microtonal',region:'Western',desc:'Generated entirely from stacked perfect fifths (3:2), Pythagorean tuning gives brilliant fifths and fourths but overly wide major thirds — the standard European tuning for medieval polyphony.',cents:[0,203.9,407.8,498.0,702.0,905.9,1109.8,1200],names:['C','D','E','F','G','A','B','C']},
+  {id:'tet19',name:'19-TET',trad:'Western Microtonal',region:'Western',desc:'Dividing the octave into 19 equal steps of ~63 cents, 19-TET approximates meantone temperament with a pure major third and extends chromatic harmony with extra microtonal tones.',cents:[0,63.2,126.3,189.5,252.6,315.8,378.9,442.1,505.3,568.4,631.6,694.7,757.9,821.1,884.2,947.4,1010.5,1073.7,1136.8,1200],names:['C','C↑','C#','D♭','D','D↑','D#','E♭','E','E↑','F','F↑','F#','G♭','G','G↑','G#','A♭','A','2/1']},
+  {id:'tet24',name:'24-TET (Quarter Tones)',trad:'Western Microtonal',region:'Western',desc:'Dividing the octave into 24 equal steps of exactly 50 cents each, 24-TET is the simplest equal temperament that captures all quarter-tone inflections. It contains standard 12-TET as a subset and is the theoretical backbone of modern Arabic maqam notation, but in a Western equal-tempered form — opening the door to the spaces between every familiar note.',cents:[0,50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],names:['C','C½♯','C♯','D♭½','D','D½♯','D♯','E♭½','E','E½♯','F','F½♯','F♯','G♭½','G','G½♯','G♯','A♭½','A','A½♯','A♯','B♭½','B','B½♯','C']},
+];
+
+// ═══════════════════════════════════════════
+//  AUDIO ENGINE
+// ═══════════════════════════════════════════
+let actx = null;
+let drone = { osc: null, gain: null, live: false };
+let state = { scale: SCALES[0], root: 'C', octave: 4, voice: 'oud' };
+
+const ROOT_NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const ROOT_HZ = {C:261.63,'C#':277.18,D:293.66,'D#':311.13,E:329.63,F:349.23,'F#':369.99,G:392.00,'G#':415.30,A:440.00,'A#':466.16,B:493.88};
+
+function getCtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function rootHz() { return ROOT_HZ[state.root] * Math.pow(2, state.octave - 4); }
+function centsHz(c) { return rootHz() * Math.pow(2, c / 1200); }
+
+function bellNote(ctx, freq, t, amp) {
+  [[1,.50],[2.756,.25],[5.404,.12],[8.933,.06]].forEach(([r,a]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type='sine'; o.frequency.value=freq*r;
+    g.gain.setValueAtTime(a*amp,t); g.gain.exponentialRampToValueAtTime(0.001,t+2.2);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+2.3);
+  });
+}
+
+function playNote(cents) {
+  const ctx=getCtx(), freq=centsHz(cents), now=ctx.currentTime;
+  const master=ctx.createGain(); master.connect(ctx.destination);
+  const v=state.voice;
+  if(v==='sine'){
+    const o=ctx.createOscillator();o.type='sine';o.frequency.value=freq;
+    master.gain.setValueAtTime(0,now);master.gain.linearRampToValueAtTime(0.38,now+0.06);master.gain.exponentialRampToValueAtTime(0.001,now+2.0);
+    o.connect(master);o.start(now);o.stop(now+2.1);
+  } else if(v==='flute'){
+    const o=ctx.createOscillator();o.type='sine';o.frequency.value=freq;
+    master.gain.setValueAtTime(0,now);master.gain.linearRampToValueAtTime(0.32,now+0.08);master.gain.exponentialRampToValueAtTime(0.001,now+2.2);
+    o.connect(master);o.start(now);o.stop(now+2.3);
+  } else if(v==='bells'){
+    bellNote(ctx,freq,now,0.55);
+  } else if(v==='sitar'){
+    const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=freq;
+    const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=freq*9;f.Q.value=1.5;
+    o.frequency.setValueAtTime(freq*1.003,now+0.03);o.frequency.linearRampToValueAtTime(freq,now+0.18);
+    master.gain.setValueAtTime(0,now);master.gain.linearRampToValueAtTime(0.30,now+0.012);master.gain.setValueAtTime(0.20,now+0.12);master.gain.exponentialRampToValueAtTime(0.001,now+2.2);
+    o.connect(f);f.connect(master);o.start(now);o.stop(now+2.3);
+    const sym=ctx.createOscillator();sym.type='sine';sym.frequency.value=freq*2;
+    const sg=ctx.createGain();sg.gain.setValueAtTime(0.06,now);sg.gain.exponentialRampToValueAtTime(0.001,now+1.8);
+    sym.connect(sg);sg.connect(master);sym.start(now);sym.stop(now+1.9);
+  } else {
+    const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=freq;
+    const f=ctx.createBiquadFilter();f.type='lowpass';f.Q.value=1.4;
+    f.frequency.setValueAtTime(freq*7,now);f.frequency.exponentialRampToValueAtTime(freq*2.2,now+0.4);
+    const o2=ctx.createOscillator();o2.type='triangle';o2.frequency.value=freq*2.003;
+    const g2=ctx.createGain();g2.gain.value=0.22;
+    master.gain.setValueAtTime(0,now);master.gain.linearRampToValueAtTime(0.36,now+0.013);master.gain.exponentialRampToValueAtTime(0.001,now+1.9);
+    o.connect(f);f.connect(master);o2.connect(g2);g2.connect(master);o.start(now);o.stop(now+2);o2.start(now);o2.stop(now+2);
+  }
+}
+
+function playChord(arr) {
+  if(!arr.length) return;
+  const ctx=getCtx(), now=ctx.currentTime, amp=0.45/Math.sqrt(arr.length);
+  arr.forEach(c => bellNote(ctx,centsHz(c),now,amp));
+}
+
+function startDrone() {
+  stopDrone();
+  const ctx=getCtx(),freq=rootHz(),now=ctx.currentTime;
+  drone.gain=ctx.createGain();drone.gain.connect(ctx.destination);
+  drone.gain.gain.setValueAtTime(0,now);drone.gain.gain.linearRampToValueAtTime(0.17,now+0.5);
+  drone.osc=ctx.createOscillator();drone.osc.type='sine';drone.osc.frequency.value=freq;
+  drone.osc.connect(drone.gain);drone.osc.start();
+  const sub=ctx.createOscillator();sub.type='sine';sub.frequency.value=freq/2;
+  const sg=ctx.createGain();sg.gain.value=0.10;sub.connect(sg);sg.connect(drone.gain);sub.start();
+  drone._sub=sub;drone.live=true;
+}
+function stopDrone() {
+  if(!drone.live) return;
+  const ctx=getCtx(),now=ctx.currentTime;
+  drone.gain.gain.setValueAtTime(drone.gain.gain.value,now);drone.gain.gain.linearRampToValueAtTime(0,now+0.4);
+  drone.osc.stop(now+0.5);if(drone._sub)drone._sub.stop(now+0.5);
+  drone.live=false;drone.osc=null;drone.gain=null;
+}
+
+// ═══════════════════════════════════════════
+//  CHORD MODE
+// ═══════════════════════════════════════════
+let chordMode=false, chordSelected=new Set();
+function toggleChordMode() {
+  chordMode=!chordMode; chordSelected.clear();
+  document.querySelectorAll('.key.chord-sel').forEach(k=>k.classList.remove('chord-sel'));
+  document.getElementById('chordBtn').classList.toggle('on',chordMode);
+  document.getElementById('chordIndicator').classList.toggle('visible',chordMode);
+  document.getElementById('kbHint').textContent=chordMode
+    ?'Chord Mode: click to select/deselect notes · Space to play chord'
+    :'Click keys · keyboard: A S D F G H J K · Q W E R T Y U I';
+  if(arpRunning) stopArp();
+}
+function handleKeyClick(cents,keyEl,idx) {
+  if(!chordMode){playNote(cents);keyEl.classList.add('lit');setTimeout(()=>keyEl.classList.remove('lit'),300);return;}
+  if(chordSelected.has(idx)){chordSelected.delete(idx);keyEl.classList.remove('chord-sel');}
+  else{chordSelected.add(idx);keyEl.classList.add('chord-sel');}
+  if(chordSelected.size>0) playChord([...chordSelected].sort((a,b)=>a-b).map(i=>state.scale.cents[i]));
+}
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&chordMode){e.preventDefault();if(chordSelected.size>0)playChord([...chordSelected].sort((a,b)=>a-b).map(i=>state.scale.cents[i]));}
+});
+
+// ═══════════════════════════════════════════
+//  ARPEGGIO
+// ═══════════════════════════════════════════
+let arpRunning=false,arpInterval=null,arpIdx=0,arpDir=1,arpPattern='up';
+function arpStep() {
+  const notes=state.scale.cents; if(!notes.length) return;
+  let pi;
+  if(arpPattern==='random'){pi=Math.floor(Math.random()*notes.length);arpIdx=pi;}
+  else if(arpPattern==='up'){pi=arpIdx%notes.length;arpIdx++;}
+  else if(arpPattern==='down'){pi=(notes.length-1)-(arpIdx%notes.length);arpIdx++;}
+  else{pi=arpIdx;if(arpDir===1&&arpIdx>=notes.length-1)arpDir=-1;else if(arpDir===-1&&arpIdx<=0)arpDir=1;else arpIdx+=arpDir;}
+  playNote(notes[pi]);
+  document.querySelectorAll('.key.lit').forEach(k=>k.classList.remove('lit'));
+  const keyEl=document.querySelector(`.key[data-ki="${pi}"]`);
+  if(keyEl){keyEl.classList.add('lit');setTimeout(()=>keyEl.classList.remove('lit'),180);}
+}
+function startArp() {
+  if(arpRunning)return; arpRunning=true;arpIdx=0;arpDir=1;
+  arpInterval=setInterval(arpStep,parseInt(document.getElementById('arpSpeed').value,10));
+  document.getElementById('arpBtn').classList.add('on');document.getElementById('arpBtn').textContent='■ Stop';
+  document.getElementById('arpStrip').classList.add('visible');
+  if(chordMode)toggleChordMode();
+}
+function stopArp() {
+  if(!arpRunning)return; clearInterval(arpInterval);arpRunning=false;
+  document.getElementById('arpBtn').classList.remove('on');document.getElementById('arpBtn').textContent='↻ Arpeggio';
+  document.querySelectorAll('.key.lit').forEach(k=>k.classList.remove('lit'));
+}
+function toggleArp(){if(arpRunning){stopArp();document.getElementById('arpStrip').classList.remove('visible');}else startArp();}
+document.getElementById('arpSpeed').onchange=function(){if(arpRunning){clearInterval(arpInterval);arpInterval=setInterval(arpStep,parseInt(this.value,10));}};
+document.querySelectorAll('.arp-mode-btn').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('.arp-mode-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');arpPattern=btn.dataset.mode;arpIdx=0;arpDir=1;
+});
+
+// ═══════════════════════════════════════════
+//  TUNER — SVG dial constants
+// ═══════════════════════════════════════════
+const DCX=220, DCY=228, DR=190;
+
+function cToXY(cents, radius) {
+  const rad = (180 - (cents/1200)*180) * Math.PI / 180;
+  return { x: DCX + radius*Math.cos(rad), y: DCY - radius*Math.sin(rad) };
+}
+function cToAngle(cents) { return (cents/1200)*180 - 90; }
+
+let tunerStream=null, tunerAnalyser=null, tunerRunning=false;
+let tunerTargetIdx=0, tunerAnimFrame=null, lastInTune=false;
+
+// Needle state — JS-driven smooth interpolation
+let needleAngleCurrent = -90;   // current displayed angle
+let needleAngleTarget  = -90;   // where we're animating toward
+let freqSmoothed       = -1;    // exponentially smoothed detected freq
+const NEEDLE_SMOOTH    = 0.14;  // needle lerp — smooth but responsive
+const FREQ_SMOOTH      = 0.45;  // faster freq lock-on for plucked strings
+
+// ── Draw 12-TET semitone ticks ──
+function drawSemitoneTicks() {
+  const g = document.getElementById('dialSemitones'); g.innerHTML='';
+  for(let c=0; c<=1200; c+=100) {
+    const outer=cToXY(c, DR-4), inner=cToXY(c, DR-18);
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',outer.x);line.setAttribute('y1',outer.y);
+    line.setAttribute('x2',inner.x);line.setAttribute('y2',inner.y);
+    line.setAttribute('stroke', c%600===0?'rgba(180,110,40,0.5)':'rgba(120,70,20,0.35)');
+    line.setAttribute('stroke-width', c%600===0?2.5:1.5);
+    g.appendChild(line);
+    if(c>0&&c<1200&&c%300===0){
+      const lp=cToXY(c, DR-34);
+      const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x',lp.x);t.setAttribute('y',lp.y+3);
+      t.setAttribute('font-family','Cinzel,serif');t.setAttribute('font-size','9');
+      t.setAttribute('fill','rgba(140,85,25,0.5)');t.setAttribute('text-anchor','middle');
+      t.textContent=c+'¢'; g.appendChild(t);
+    }
+  }
+  // fine 50-cent ticks
+  for(let c=50; c<1200; c+=100) {
+    const outer=cToXY(c, DR-4), inner=cToXY(c, DR-11);
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',outer.x);line.setAttribute('y1',outer.y);
+    line.setAttribute('x2',inner.x);line.setAttribute('y2',inner.y);
+    line.setAttribute('stroke','rgba(100,55,15,0.3)');line.setAttribute('stroke-width','1');
+    g.appendChild(line);
+  }
+}
+
+// ── Draw scale interval markers on the arc ──
+function drawScaleMarkers() {
+  const g = document.getElementById('dialScaleMarkers'); g.innerHTML='';
+  const sc = state.scale;
+
+  // Coloured arc segments between degrees
+  for(let i=0; i<sc.cents.length-1; i++) {
+    const c1=sc.cents[i], c2=sc.cents[i+1];
+    const p1=cToXY(c1, DR-10), p2=cToXY(c2, DR-10);
+    const large = (c2-c1)/1200*180 > 180 ? 1 : 0;
+    const hue = (i * 37) % 360;
+    const seg=document.createElementNS('http://www.w3.org/2000/svg','path');
+    const rad1=(180-(c1/1200)*180)*Math.PI/180, rad2=(180-(c2/1200)*180)*Math.PI/180;
+    const r=DR-10;
+    seg.setAttribute('d',
+      `M ${DCX+r*Math.cos(rad1)} ${DCY-r*Math.sin(rad1)} A ${r} ${r} 0 ${large} 0 ${DCX+r*Math.cos(rad2)} ${DCY-r*Math.sin(rad2)}`
+    );
+    seg.setAttribute('fill','none');
+    seg.setAttribute('stroke',`hsla(${hue},60%,55%,0.22)`);
+    seg.setAttribute('stroke-width','10');
+    g.appendChild(seg);
+  }
+
+  // Dot + label for each degree
+  sc.cents.forEach((c, i) => {
+    const isTarget = i===tunerTargetIdx;
+    const isRoot   = c===0 || c===1200;
+    const dotR     = isTarget ? 9 : (isRoot ? 7 : 5.5);
+    const pos      = cToXY(c, DR - dotR - 5);
+
+    if(isTarget) {
+      const glow=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      glow.setAttribute('cx',pos.x);glow.setAttribute('cy',pos.y);glow.setAttribute('r',16);
+      glow.setAttribute('fill','rgba(212,168,75,0.13)');glow.setAttribute('stroke','rgba(212,168,75,0.32)');
+      glow.setAttribute('stroke-width',1.5); g.appendChild(glow);
+    }
+
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx',pos.x);dot.setAttribute('cy',pos.y);dot.setAttribute('r',dotR);
+    dot.setAttribute('fill', isTarget?'#d4a84b': isRoot?'#4aaa9a':'rgba(80,45,12,0.85)');
+    dot.setAttribute('stroke', isTarget?'#f0c870': isRoot?'#70c8b0':'rgba(180,110,40,0.6)');
+    dot.setAttribute('stroke-width',1.8); g.appendChild(dot);
+
+    const name = sc.names ? sc.names[i] : `${i+1}`;
+    if(name) {
+      const labelR = DR - dotR*2 - 22;
+      const lp = cToXY(c, labelR);
+      const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt.setAttribute('x',lp.x); txt.setAttribute('y',lp.y+3.5);
+      txt.setAttribute('font-family','Cinzel,serif');
+      txt.setAttribute('font-size', name.length>3?'7':'9');
+      txt.setAttribute('fill', isTarget?'#e8b84a': isRoot?'#4aaa9a':'rgba(180,120,50,0.65)');
+      txt.setAttribute('text-anchor','middle');
+      txt.setAttribute('font-weight', isTarget?'700':'400');
+      txt.textContent=name; g.appendChild(txt);
+    }
+
+    // cents value below dot, only for non-root non-octave
+    if(c>0 && c<1200) {
+      const cp=cToXY(c, DR+16);
+      const ct=document.createElementNS('http://www.w3.org/2000/svg','text');
+      ct.setAttribute('x',cp.x);ct.setAttribute('y',cp.y+3);
+      ct.setAttribute('font-family','Cinzel,serif');ct.setAttribute('font-size','7');
+      ct.setAttribute('fill',isTarget?'rgba(212,168,75,0.8)':'rgba(140,85,25,0.45)');
+      ct.setAttribute('text-anchor','middle');
+      ct.textContent=Math.round(c)+'¢'; g.appendChild(ct);
+    }
+  });
+
+  // Update central text
+  document.getElementById('dialScaleName').textContent = sc.name;
+  document.getElementById('dialScaleTrad').textContent  = sc.trad;
+}
+
+function setNeedle(centsAbs, deviation) {
+  // Set the TARGET angle — the animation loop does the smooth movement
+  needleAngleTarget = cToAngle(Math.max(0, Math.min(1200, centsAbs)));
+  const st = document.getElementById('dialStatus');
+  if (deviation === null) {
+    st.textContent = 'play a note…'; st.setAttribute('fill', 'rgba(180,130,70,0.6)'); return;
+  }
+  const abs = Math.abs(deviation);
+  if (abs <= 4) {
+    st.textContent = '♦ IN TUNE'; st.setAttribute('fill', '#70d890');
+    if (!lastInTune) {
+      document.getElementById('dialWrap').classList.add('in-tune-flash');
+      setTimeout(() => document.getElementById('dialWrap').classList.remove('in-tune-flash'), 500);
+    }
+    lastInTune = true;
+  } else {
+    st.textContent = (deviation < 0 ? '▼ flat ' : '▲ sharp ') + abs.toFixed(1) + '¢';
+    st.setAttribute('fill', deviation < 0 ? '#7ab8e8' : '#c05070');
+    lastInTune = false;
+  }
+}
+
+function resetNeedle() {
+  const sc = state.scale, idx = Math.min(tunerTargetIdx, sc.cents.length - 1);
+  needleAngleTarget = needleAngleCurrent = cToAngle(sc.cents[idx]);
+  document.getElementById('dialNeedle').style.transform = `rotate(${needleAngleCurrent}deg)`;
+  const st = document.getElementById('dialStatus');
+  st.textContent = 'select a note ↓'; st.setAttribute('fill', 'rgba(180,130,70,0.6)');
+}
+
+// Smooth needle animation — runs every frame while tuner is active
+function needleAnimLoop() {
+  if (!tunerRunning) return;
+  // Lerp toward target
+  needleAngleCurrent += (needleAngleTarget - needleAngleCurrent) * NEEDLE_SMOOTH;
+  document.getElementById('dialNeedle').style.transform = `rotate(${needleAngleCurrent}deg)`;
+  requestAnimationFrame(needleAnimLoop);
+}
+
+function playSinePing(freq) {
+  const ctx = getCtx(), now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.32, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 1.9);
+}
+
+function buildTunerNotes() {
+  const grid=document.getElementById('tunerNoteGrid');grid.innerHTML='';
+  state.scale.cents.forEach((c,i)=>{
+    const pill=document.createElement('button');
+    pill.className='note-pill'+(i===tunerTargetIdx?' on':'');
+    const n=state.scale.names;
+    pill.textContent=(n?n[i]:`${i+1}`)+(c===1200?' (8ve)':'');
+    pill.onclick=()=>{
+      tunerTargetIdx=i;
+      document.querySelectorAll('.note-pill').forEach(p=>p.classList.remove('on'));
+      pill.classList.add('on');
+      // Play a sine tone at this scale degree
+      playSinePing(centsHz(c));
+      // Flash the pill
+      pill.style.transition = 'none';
+      pill.style.background = 'rgba(212,168,75,0.35)';
+      setTimeout(() => { pill.style.transition = ''; pill.style.background = ''; }, 180);
+      updateTunerTarget();
+    };
+    grid.appendChild(pill);
+  });
+  updateTunerTarget();
+}
+
+function updateTunerTarget() {
+  const sc=state.scale, idx=Math.min(tunerTargetIdx,sc.cents.length-1);
+  const tf=centsHz(sc.cents[idx]);
+  document.getElementById('tunerTargetNote').textContent=sc.names?(sc.names[idx]||`Deg ${idx+1}`):`Degree ${idx+1}`;
+  document.getElementById('tunerTargetHz').textContent=tf.toFixed(3)+' Hz';
+  drawScaleMarkers();
+  if(!tunerRunning) resetNeedle();
+}
+
+function detectPitch(buf, sr) {
+  // Use only the most recent 8192 samples for analysis even if buffer is larger
+  // This gives better time resolution for plucked instruments
+  const SIZE = Math.min(8192, buf.length);
+  const offset = buf.length - SIZE;
+  const HALF = Math.floor(SIZE / 2);
+
+  // RMS — low threshold works for both guitar and voice
+  let rms = 0;
+  for (let i = offset; i < offset + SIZE; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / SIZE);
+  if (rms < 0.003) return -1;
+
+  // YIN difference function
+  const yin = new Float32Array(HALF);
+  yin[0] = 1;
+  let runSum = 0;
+
+  for (let tau = 1; tau < HALF; tau++) {
+    let diff = 0;
+    for (let i = 0; i < HALF; i++) {
+      const d = buf[offset + i] - buf[offset + i + tau];
+      diff += d * d;
+    }
+    yin[tau] = diff;
+    runSum += diff;
+    // Cumulative mean normalised difference
+    yin[tau] *= tau / runSum;
+  }
+
+  // Find first tau where yin dips below threshold
+  const threshold = 0.15; // lower = more sensitive but more octave errors
+  let bestTau = -1;
+  for (let tau = 2; tau < HALF; tau++) {
+    if (yin[tau] < threshold) {
+      // Find local minimum
+      while (tau + 1 < HALF && yin[tau + 1] < yin[tau]) tau++;
+      bestTau = tau;
+      break;
+    }
+  }
+
+  // If nothing found below threshold, take global minimum if it's reasonable
+  if (bestTau === -1) {
+    let minVal = 1, minTau = -1;
+    for (let tau = 2; tau < HALF; tau++) {
+      if (yin[tau] < minVal) { minVal = yin[tau]; minTau = tau; }
+    }
+    if (minVal < 0.3) bestTau = minTau;
+    else return -1;
+  }
+
+  // Parabolic interpolation for sub-sample accuracy
+  if (bestTau > 0 && bestTau < HALF - 1) {
+    const s0 = yin[bestTau - 1], s1 = yin[bestTau], s2 = yin[bestTau + 1];
+    const denom = s0 - 2 * s1 + s2;
+    if (Math.abs(denom) > 0.0001) bestTau += 0.5 * (s0 - s2) / denom;
+  }
+
+  const freq = sr / bestTau;
+  if (freq < 25 || freq > 4500) return -1;
+  return freq;
+}
+
+function tunerLoop() {
+  if(!tunerRunning||!tunerAnalyser) return;
+  const buf=new Float32Array(tunerAnalyser.fftSize);
+  tunerAnalyser.getFloatTimeDomainData(buf);
+  const rawFreq=detectPitch(buf,actx.sampleRate);
+  const sc=state.scale,idx=Math.min(tunerTargetIdx,sc.cents.length-1);
+
+  if(rawFreq>25&&rawFreq<4500){
+    // If freq jumps by more than a major third, reset smoother (new note / new string)
+    if(freqSmoothed > 0 && Math.abs(1200*Math.log2(rawFreq/freqSmoothed)) > 400) {
+      freqSmoothed = rawFreq;
+    } else {
+      freqSmoothed = freqSmoothed < 0 ? rawFreq : freqSmoothed + (rawFreq - freqSmoothed) * FREQ_SMOOTH;
+    }
+    const freq = freqSmoothed;
+
+    const rawCents=1200*Math.log2(freq/rootHz());
+    let cio=((rawCents%1200)+1200)%1200;
+    let dev=cio-sc.cents[idx];
+    if(dev>600)dev-=1200; if(dev<-600)dev+=1200;
+    setNeedle(cio,dev);
+    document.getElementById('tunerDetectedHz').textContent=freq.toFixed(2)+' Hz';
+    document.getElementById('tunerDeviation').textContent=(dev>=0?'+':'')+dev.toFixed(1)+' ¢';
+    let nName='—',nDiff=Infinity;
+    sc.cents.forEach((c,i)=>{let d=Math.abs(cio-c);if(d>600)d=1200-d;if(d<nDiff){nDiff=d;nName=(sc.names?sc.names[i]:`${i+1}`)+` (${d.toFixed(0)}¢)`;}});
+    document.getElementById('tunerNearestNote').textContent=nName;
+  } else {
+    freqSmoothed = -1; // reset smoother when signal lost
+    setNeedle(sc.cents[idx],null);
+    document.getElementById('tunerDetectedHz').textContent='— Hz';
+    document.getElementById('tunerDeviation').textContent='— ¢';
+    document.getElementById('tunerNearestNote').textContent='—';
+  }
+  tunerAnimFrame=setTimeout(()=>requestAnimationFrame(tunerLoop), 30); // ~30fps analysis
+}
+
+async function startTuner() {
+  try {
+    getCtx();
+    tunerStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true},video:false});
+    const src=actx.createMediaStreamSource(tunerStream);
+    tunerAnalyser=actx.createAnalyser();tunerAnalyser.fftSize=16384;src.connect(tunerAnalyser);
+    tunerRunning=true;
+    freqSmoothed=-1;
+    document.getElementById('micBtn').textContent='■ Stop Tuner';
+    document.getElementById('micBtn').classList.add('live');
+    // Remove SVG CSS transition — JS handles smoothing now
+    document.getElementById('dialNeedle').style.transition='none';
+    tunerLoop();
+    needleAnimLoop(); // start smooth needle animation
+  } catch(e){alert('Microphone access denied. Please allow mic access to use the tuner.');}
+}
+function stopTuner() {
+  tunerRunning=false;
+  if(tunerAnimFrame){clearTimeout(tunerAnimFrame);tunerAnimFrame=null;}
+  if(tunerStream){tunerStream.getTracks().forEach(t=>t.stop());tunerStream=null;}
+  tunerAnalyser=null;
+  freqSmoothed=-1;
+  document.getElementById('micBtn').textContent='🎙 Start Listening';
+  document.getElementById('micBtn').classList.remove('live');
+  // Restore CSS transition for non-listening state
+  document.getElementById('dialNeedle').style.transition='transform 0.4s cubic-bezier(.25,.8,.25,1)';
+  document.getElementById('tunerDetectedHz').textContent='— Hz';
+  document.getElementById('tunerDeviation').textContent='— ¢';
+  document.getElementById('tunerNearestNote').textContent='—';
+  resetNeedle();
+}
+document.getElementById('micBtn').onclick=()=>tunerRunning?stopTuner():startTuner();
+
+// ═══════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════
+const KEY_MAP=['a','s','d','f','g','h','j','k','q','w','e','r','t','y','u','i','z','x','c','v','b','n','m',','];
+const keyToIdx=Object.fromEntries(KEY_MAP.map((k,i)=>[k,i]));
+
+function buildRegions() {
+  const regions=['All',...new Set(SCALES.map(s=>s.region))];
+  document.getElementById('regionRow').innerHTML='';
+  regions.forEach(r=>{
+    const b=document.createElement('button');
+    b.className='reg-btn'+(r==='All'?' on':'');b.textContent=r;
+    b.onclick=()=>{document.querySelectorAll('.reg-btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');buildList(r==='All'?null:r);};
+    document.getElementById('regionRow').appendChild(b);
+  });
+}
+
+function buildList(filterRegion) {
+  const container=document.getElementById('scaleScroll');container.innerHTML='';
+  const filtered=filterRegion?SCALES.filter(s=>s.region===filterRegion):SCALES;
+  const groups={};
+  filtered.forEach(s=>{(groups[s.region]=groups[s.region]||[]).push(s);});
+  Object.entries(groups).forEach(([reg,list])=>{
+    const h=document.createElement('div');h.className='grp-head';h.textContent=reg;container.appendChild(h);
+    list.forEach(sc=>{
+      const el=document.createElement('div');
+      el.className='s-item'+(sc.id===state.scale.id?' on':'');el.dataset.id=sc.id;
+      el.innerHTML=`<div class="s-name">${sc.name}${sc.isCustom?'<span class="custom-badge">CUSTOM</span>':''}</div><div class="s-trad">${sc.trad}${sc.isCustom?`<button class="edit-scale-btn" data-id="${sc.id}">✎ Edit</button>`:''}</div>`;
+      el.onclick = (e) => {
+        if (e.target.classList.contains('edit-scale-btn')) {
+          e.stopPropagation();
+          const s = SCALES.find(x => x.id === e.target.dataset.id);
+          if (s) openScaleBuilder(s);
+          return;
+        }
+        selectScale(sc); previewScale(sc);
+      };
+      container.appendChild(el);
+    });
+  });
+}
+
+function selectScale(sc) {
+  state.scale=sc;
+  document.querySelectorAll('.s-item').forEach(el=>el.classList.toggle('on',el.dataset.id===sc.id));
+  document.getElementById('scTitle').textContent=sc.name;
+  document.getElementById('scTrad').textContent=sc.trad;
+  document.getElementById('scDesc').textContent=sc.desc;
+  buildSteps(sc);buildKeyboard(sc);buildCentViz(sc);
+  tunerTargetIdx=Math.min(tunerTargetIdx,sc.cents.length-1);
+  buildTunerNotes();
+  chordSelected.clear();
+  document.querySelectorAll('.key.chord-sel').forEach(k=>k.classList.remove('chord-sel'));
+  if(drone.live){stopDrone();startDrone();}
+  if(arpRunning){stopArp();setTimeout(startArp,80);}
+}
+
+function buildSteps(sc) {
+  const el=document.getElementById('scSteps');el.innerHTML='';
+  const c=sc.cents,n=sc.names;
+  for(let i=0;i<c.length-1;i++){
+    const iv=Math.round(c[i+1]-c[i]);
+    const nm=document.createElement('span');nm.className='st-name';nm.textContent=n?n[i]:i;
+    const sp=document.createElement('span');sp.className='st-int';
+    sp.textContent=iv===200?'T':iv===100?'½T':iv===150?'¾T':iv===300?'m3':iv===400?'M3':`${iv}¢`;
+    el.appendChild(nm);el.appendChild(sp);
+  }
+  if(n){const last=document.createElement('span');last.className='st-name';last.textContent=n[c.length-1]||'';el.appendChild(last);}
+}
+
+function buildKeyboard(sc) {
+  const kb=document.getElementById('keyboard');kb.innerHTML='';
+  const max=Math.min(sc.cents.length,17);
+  for(let i=0;i<max;i++){
+    const cents=sc.cents[i],name=sc.names?(sc.names[i]||`${i+1}`):`${i+1}`,hot=KEY_MAP[i]||'';
+    const key=document.createElement('div');
+    key.className='key';key.dataset.cents=cents;key.dataset.ki=i;
+    if(i===0)key.classList.add('root-key');
+    else if(Math.abs(cents-701)<20)key.classList.add('fifth-key');
+    // Unique seed per key for varied grain
+    const seed = 3 + i * 7;
+    const grainSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='58' height='88' style='position:absolute;inset:0;border-radius:5px;pointer-events:none;opacity:0.6;'>
+      <defs>
+        <filter id='kg${i}' color-interpolation-filters='sRGB'>
+          <feTurbulence type='turbulence' baseFrequency='0.016 0.003' numOctaves='4' seed='${seed}'/>
+          <feDisplacementMap scale='18' xChannelSelector='R' yChannelSelector='G'/>
+          <feComponentTransfer>
+            <feFuncR type='table' tableValues='0.85 0.78 0.64 0.46 0.28 0.18 0.30 0.60 0.78 0.86'/>
+            <feFuncG type='table' tableValues='0.66 0.56 0.42 0.27 0.14 0.08 0.15 0.40 0.58 0.67'/>
+            <feFuncB type='table' tableValues='0.20 0.15 0.10 0.05 0.02 0.01 0.04 0.14 0.20 0.22'/>
+          </feComponentTransfer>
+        </filter>
+      </defs>
+      <rect width='58' height='88' fill='white' filter='url(#kg${i})'/>
+    </svg>`;
+    key.innerHTML=`${grainSvg}<span class="k-hot">${hot.toUpperCase()}</span><span class="k-name">${name}</span><span class="k-cents">${Math.round(cents)}¢</span>`;
+    key.addEventListener('pointerdown',e=>{e.preventDefault();handleKeyClick(cents,key,i);});
+    kb.appendChild(key);
+  }
+}
+
+function buildCentViz(sc) {
+  const rows=document.getElementById('cvRows');rows.innerHTML='';
+  const tet12=[0,100,200,300,400,500,600,700,800,900,1000,1100];
+  sc.cents.slice(0,-1).forEach((cents,i)=>{
+    const row=document.createElement('div');row.className='cv-row';
+    const lbl=document.createElement('div');lbl.className='cv-note';lbl.textContent=sc.names?sc.names[i]:`${i+1}`;
+    const track=document.createElement('div');track.className='cv-track';
+    tet12.forEach(t=>{const tk=document.createElement('div');tk.className='cv-tick';tk.style.left=`${t/11*100}%`;track.appendChild(tk);});
+    const mark=document.createElement('div');mark.className='cv-mark';
+    mark.style.left=`${Math.min(Math.max(cents/1150*100,0),100)}%`;
+    const nearest=tet12.reduce((a,b)=>Math.abs(b-cents)<Math.abs(a-cents)?b:a);
+    const dev=Math.abs(cents-nearest);
+    mark.style.background=dev>30?'var(--gold)':dev>14?'var(--rose)':'var(--teal)';
+    track.appendChild(mark);
+    const devN=Math.round(cents-nearest);
+    const val=document.createElement('div');val.className='cv-val';
+    val.textContent=dev>12?`${Math.round(cents)}¢ (${devN>0?'+':''}${devN})`:`${Math.round(cents)}¢`;
+    row.appendChild(lbl);row.appendChild(track);row.appendChild(val);rows.appendChild(row);
+  });
+}
+
+function buildRootSel() {
+  const sel=document.getElementById('rootSel');
+  ROOT_NOTES.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;if(n==='C')o.selected=true;sel.appendChild(o);});
+  sel.onchange=()=>{state.root=sel.value;if(drone.live){stopDrone();startDrone();}};
+}
+
+// Controls
+let octave=4;
+document.getElementById('octDn').onclick=()=>{if(octave>1){octave--;state.octave=octave;document.getElementById('octVal').textContent=octave;if(drone.live){stopDrone();startDrone();}}};
+document.getElementById('octUp').onclick=()=>{if(octave<7){octave++;state.octave=octave;document.getElementById('octVal').textContent=octave;if(drone.live){stopDrone();startDrone();}}};
+document.getElementById('voiceSel').onchange=e=>state.voice=e.target.value;
+document.getElementById('droneBtn').onclick=function(){if(drone.live){stopDrone();this.classList.remove('live');this.textContent='♩ Drone';}else{startDrone();this.classList.add('live');this.textContent='■ Stop Drone';}};
+document.getElementById('chordBtn').onclick=toggleChordMode;
+document.getElementById('arpBtn').onclick=toggleArp;
+
+// Keyboard input
+document.addEventListener('keydown',e=>{
+  if(e.repeat||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if(e.code==='Space') return;
+  const k=e.key.toLowerCase();if(!(k in keyToIdx))return;
+  const idx=keyToIdx[k];if(idx>=state.scale.cents.length)return;
+  const cents=state.scale.cents[idx];
+  const key=document.querySelector(`.key[data-ki="${idx}"]`);
+  if(key)handleKeyClick(cents,key,idx);
+});
+document.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();if(k in keyToIdx){const key=document.querySelector(`.key[data-ki="${keyToIdx[k]}"]`);if(key&&!chordMode)key.classList.remove('pressed');}
+});
+
+// Preview scale on click (bell)
+function previewScale(sc) {
+  if(arpRunning)return;
+  const ctx=getCtx(),base=rootHz(),step=0.30;
+  sc.cents.forEach((cents,i)=>{
+    bellNote(ctx,base*Math.pow(2,cents/1200),ctx.currentTime+i*step,0.52);
+    const key=document.querySelector(`.key[data-ki="${i}"]`);
+    if(key)setTimeout(()=>{key.classList.add('lit');setTimeout(()=>key.classList.remove('lit'),260);},i*step*1000);
+  });
+}
+
+// SCL Export
+// ═══════════════════════════════════════════
+//  MULTI-FORMAT EXPORT
+// ═══════════════════════════════════════════
+function downloadFile(filename, content, mime='text/plain') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type: mime}));
+  a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('sclToast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function exportScale(fmt) {
+  const sc = state.scale;
+  const id = sc.id || 'scale';
+  const entries = sc.cents.filter(c => c > 0); // all degrees above root
+
+  if (fmt === 'scl') {
+    // ── Scala .scl ──
+    const lines = [
+      `! ${id}.scl`,
+      `! Exported from Microtonal Explorer`,
+      `! ${sc.name} (${sc.trad})`,
+      `!`,
+      sc.name,
+      ` ${entries.length}`,
+      `!`,
+      ...entries.map(c => {
+        const name = sc.names ? (sc.names[sc.cents.indexOf(c)] || '') : '';
+        return ` ${(Math.round(c * 1000) / 1000).toFixed(6)}  ! ${name}`;
+      })
+    ];
+    downloadFile(`${id}.scl`, lines.join('\n'));
+    showToast('✓ .scl exported — load in Surge XT, Sforzando, etc.');
+
+  } else if (fmt === 'tun') {
+    // ── AnaMark .tun ──
+    // Maps all 128 MIDI notes. We cycle the scale starting from MIDI 60 (middle C)
+    const rootMidi = 60;
+    const rootFreqHz = ROOT_HZ[state.root] * Math.pow(2, state.octave - 4);
+    const scDegrees = sc.cents; // 0 to 1200
+    const noteCount = scDegrees.length - 1; // exclude octave duplicate
+
+    const tuning = [];
+    for (let midi = 0; midi < 128; midi++) {
+      const semisFromRoot = midi - rootMidi;
+      const octaveOffset = Math.floor(semisFromRoot / noteCount);
+      // Which degree within the scale?
+      let degIdx = ((semisFromRoot % noteCount) + noteCount) % noteCount;
+      const centsFromRoot = scDegrees[degIdx] + octaveOffset * 1200;
+      // 12-TET cent value for this MIDI note
+      const stdCents = semisFromRoot * 100;
+      const deviation = centsFromRoot - stdCents;
+      tuning.push(deviation);
+    }
+
+    const lines = [
+      '; Microtonal Explorer — AnaMark TUN export',
+      `; Scale: ${sc.name} (${sc.trad})`,
+      `; Root: ${state.root} / Octave: ${state.octave}`,
+      '[Scale Begin]',
+      'Format= 1',
+      `; ${sc.name}`,
+      '[Exact Tuning]',
+      ...tuning.map((dev, i) => `note ${i}= ${dev.toFixed(6)}`),
+      '[Scale End]'
+    ];
+    downloadFile(`${id}.tun`, lines.join('\n'));
+    showToast('✓ .tun exported — load in Surge XT, Zebra, reaTune, etc.');
+
+  } else if (fmt === 'kbm') {
+    // ── Scala Keyboard Mapping .kbm ──
+    // Maps MIDI notes to scale degrees starting at middle C (60)
+    const noteCount = sc.cents.length - 1;
+    const lines = [
+      `! ${id}.kbm`,
+      `! Keyboard mapping for ${sc.name}`,
+      `! Generated by Microtonal Explorer`,
+      `!`,
+      `! Size of map:`,
+      `${noteCount}`,
+      `! First MIDI note to retune:`,
+      `0`,
+      `! Last MIDI note to retune:`,
+      `127`,
+      `! Middle note (root of scale):`,
+      `60`,
+      `! Reference note (A=440 basis):`,
+      `69`,
+      `! Frequency of reference note:`,
+      `440.000`,
+      `! Scale degree of octave:`,
+      `${noteCount}`,
+      `! Mapping:`,
+      ...Array.from({length: noteCount}, (_, i) => `${i}`)
+    ];
+    downloadFile(`${id}.kbm`, lines.join('\n'));
+    showToast('✓ .kbm exported — use alongside .scl in Surge XT / Scala');
+
+  } else if (fmt === 'mts') {
+    // ── MIDI Tuning Standard — bulk dump SysEx as .mid ──
+    const rootMidi = 60;
+    const noteCount = sc.cents.length - 1;
+    const semisFromRoot60 = (n) => n - rootMidi;
+
+    // Build 128 tuning entries
+    const mtsData = [];
+    for (let midi = 0; midi < 128; midi++) {
+      const sf = semisFromRoot60(midi);
+      const octOff = Math.floor((sf < 0 ? sf - noteCount + 1 : sf) / noteCount);
+      const degIdx = ((sf % noteCount) + noteCount) % noteCount;
+      const centsTotal = sc.cents[degIdx] + octOff * 1200;
+      // Absolute frequency
+      const freq = 440 * Math.pow(2, (midi - 69) / 12) * Math.pow(2, (centsTotal - (sf * 100)) / 1200);
+      // MTS encoding: semitone + fine (14-bit)
+      const semitone = Math.floor(Math.log2(freq / 440) * 12 + 69);
+      const fineCents = (Math.log2(freq / (440 * Math.pow(2, (semitone - 69) / 12)))) * 1200;
+      const fine14 = Math.round((fineCents / 100) * 16383);
+      const msb = (fine14 >> 7) & 0x7F;
+      const lsb = fine14 & 0x7F;
+      mtsData.push([Math.max(0, Math.min(127, semitone)), msb, lsb]);
+    }
+
+    // Build SysEx: F0 7E 7F 08 02 <data> F7
+    const sysex = [0xF0, 0x7E, 0x7F, 0x08, 0x02, 0x00, 0x00];
+    for (let i = 0; i < 128; i++) sysex.push(...mtsData[i]);
+    sysex.push(0xF7);
+
+    // Wrap in minimal MIDI file (type 0)
+    const tempoEvt = [0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20];
+    const sysexEvt = [0x00, 0xF0, ...sysex.slice(1), 0xF7]; // delta 0, F0 sysex
+    const eot = [0x00, 0xFF, 0x2F, 0x00];
+    const track = [...tempoEvt, ...sysexEvt, ...eot];
+    const header = [
+      0x4D, 0x54, 0x68, 0x64, // MThd
+      0x00, 0x00, 0x00, 0x06, // length 6
+      0x00, 0x00,             // format 0
+      0x00, 0x01,             // 1 track
+      0x00, 0x60,             // 96 ticks/qn
+    ];
+    const trackHeader = [
+      0x4D, 0x54, 0x72, 0x6B, // MTrk
+      (track.length >> 24) & 0xFF, (track.length >> 16) & 0xFF,
+      (track.length >> 8) & 0xFF, track.length & 0xFF
+    ];
+    const midi = new Uint8Array([...header, ...trackHeader, ...track]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([midi], {type: 'audio/midi'}));
+    a.download = `${id}_mts.mid`; a.click(); URL.revokeObjectURL(a.href);
+    showToast('✓ MTS .mid exported — drag into DAW or send to hardware synth');
+
+  } else if (fmt === 'txt') {
+    // ── Plain text cents — for manual entry ──
+    const lines = [
+      `Scale: ${sc.name}`,
+      `Tradition: ${sc.trad}`,
+      `Root: ${state.root} | Octave: ${state.octave}`,
+      ``,
+      `Degree  Cents    Name         Hz (root=${state.root}${state.octave})`,
+      `------  -------  -----------  ----------`,
+      ...sc.cents.map((c, i) => {
+        const name = sc.names ? (sc.names[i] || `Deg ${i+1}`) : `Deg ${i+1}`;
+        const hz = (ROOT_HZ[state.root] * Math.pow(2, state.octave - 4) * Math.pow(2, c / 1200)).toFixed(3);
+        const std = Math.round(c / 100) * 100;
+        const dev = Math.round(c - std);
+        const devStr = dev !== 0 ? ` (${dev > 0 ? '+' : ''}${dev}¢ from ${std/100 > 0 ? '#'+Math.round(std/100) : 'root'})` : '';
+        return `${String(i+1).padEnd(8)}${c.toFixed(2).padEnd(9)}${name.padEnd(13)}${hz}${devStr}`;
+      }),
+      ``,
+      `-- Exported from Microtonal Explorer --`
+    ];
+    downloadFile(`${id}_cents.txt`, lines.join('\n'));
+    showToast('✓ Cent values exported — use for manual tuning entry');
+  }
+
+  document.getElementById('exportMenu').classList.remove('open');
+}
+
+// Export menu toggle
+document.getElementById('exportBtn').onclick = (e) => {
+  e.stopPropagation();
+  document.getElementById('exportMenu').classList.toggle('open');
+};
+document.querySelectorAll('.export-item').forEach(btn => {
+  btn.onclick = () => exportScale(btn.dataset.fmt);
+});
+document.addEventListener('pointerdown', e => {
+  if (!document.getElementById('exportWrap').contains(e.target)) {
+    document.getElementById('exportMenu').classList.remove('open');
+  }
+});
+
+// ═══════════════════════════════════════════
+//  CUSTOM SCALE BUILDER
+// ═══════════════════════════════════════════
+const ACX=230, ACY=238, ACR=200; // arc centre / radius for modal SVG
+
+let customNotes = []; // [{cents, name}]  — root (0) always present
+let editingScaleId = null;
+
+function arcCentsToXY(cents, r) {
+  const rad = (180 - (cents/1200)*180) * Math.PI / 180;
+  return { x: ACX + r*Math.cos(rad), y: ACY - r*Math.sin(rad) };
+}
+
+function drawArcTicks() {
+  const g = document.getElementById('arcTicks'); g.innerHTML = '';
+  for (let c = 0; c <= 1200; c += 100) {
+    const outer = arcCentsToXY(c, ACR-4), inner = arcCentsToXY(c, ACR-16);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',outer.x); line.setAttribute('y1',outer.y);
+    line.setAttribute('x2',inner.x); line.setAttribute('y2',inner.y);
+    line.setAttribute('stroke', c%600===0?'rgba(200,140,50,0.45)':'rgba(130,85,20,0.28)');
+    line.setAttribute('stroke-width', c%600===0?2:1);
+    g.appendChild(line);
+  }
+  for (let c = 50; c < 1200; c += 100) {
+    const outer = arcCentsToXY(c, ACR-4), inner = arcCentsToXY(c, ACR-9);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',outer.x); line.setAttribute('y1',outer.y);
+    line.setAttribute('x2',inner.x); line.setAttribute('y2',inner.y);
+    line.setAttribute('stroke','rgba(100,65,14,0.22)'); line.setAttribute('stroke-width','1');
+    g.appendChild(line);
+  }
+}
+
+function drawArcDots() {
+  const g = document.getElementById('arcDots'); g.innerHTML = '';
+  customNotes.forEach((note, i) => {
+    const isRoot = note.cents === 0 || note.cents === 1200;
+    const r = ACR - 8;
+    const pos = arcCentsToXY(note.cents, r);
+
+    // Coloured arc segment to next note
+    if (i < customNotes.length - 1) {
+      const c1 = note.cents, c2 = customNotes[i+1].cents;
+      const hue = (i * 43) % 360;
+      const r2 = ACR - 10;
+      const p1 = arcCentsToXY(c1, r2), p2 = arcCentsToXY(c2, r2);
+      const large = (c2-c1)/1200*180 > 180 ? 1 : 0;
+      const seg = document.createElementNS('http://www.w3.org/2000/svg','path');
+      seg.setAttribute('d', `M ${p1.x} ${p1.y} A ${r2} ${r2} 0 ${large} 0 ${p2.x} ${p2.y}`);
+      seg.setAttribute('fill','none');
+      seg.setAttribute('stroke',`hsla(${hue},55%,55%,0.28)`);
+      seg.setAttribute('stroke-width','10');
+      g.appendChild(seg);
+    }
+
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx', pos.x); dot.setAttribute('cy', pos.y);
+    dot.setAttribute('r', isRoot ? 7 : 6);
+    dot.setAttribute('fill', isRoot ? '#4aaa9a' : '#d4a84b');
+    dot.setAttribute('stroke', isRoot ? '#70c8b0' : '#f0c870');
+    dot.setAttribute('stroke-width', 1.5);
+    dot.style.cursor = isRoot ? 'default' : 'grab';
+    dot.dataset.idx = i;
+    if (!isRoot) makeDotDraggable(dot, i);
+    g.appendChild(dot);
+
+    // Name label
+    const lp = arcCentsToXY(note.cents, ACR - 30);
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', lp.x); txt.setAttribute('y', lp.y + 3.5);
+    txt.setAttribute('font-family','Cinzel,serif'); txt.setAttribute('font-size','8');
+    txt.setAttribute('fill', isRoot ? '#4aaa9a' : '#e8b84a');
+    txt.setAttribute('text-anchor','middle'); txt.setAttribute('font-weight','600');
+    txt.textContent = note.name || (i === 0 ? 'Root' : `${Math.round(note.cents)}¢`);
+    g.appendChild(txt);
+  });
+}
+
+function makeDotDraggable(dot, idx) {
+  let dragging = false;
+  const svg = document.getElementById('customArcSvg');
+
+  dot.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true; dot.setPointerCapture(e.pointerId);
+    dot.style.cursor = 'grabbing';
+  });
+  dot.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const rect = svg.getBoundingClientRect();
+    const scaleX = 460 / rect.width, scaleY = 250 / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top)  * scaleY;
+    const dx = mx - ACX, dy = ACY - my;
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    angle = Math.max(0, Math.min(180, angle));
+    let cents = (1 - angle/180) * 1200;
+    cents = Math.round(cents / 25) * 25;
+    cents = Math.max(25, Math.min(1175, cents));
+    customNotes[idx].cents = cents;
+    customNotes.sort((a,b) => a.cents - b.cents);
+    syncNoteRowsFromNotes();
+    drawArcDots();
+    // Play a short sine ping each time the snapped value changes
+    if (dot._lastPingCents !== cents) {
+      dot._lastPingCents = cents;
+      playSinePing(rootHz() * Math.pow(2, cents / 1200));
+    }
+  });
+  dot.addEventListener('pointerup', () => { dragging = false; dot.style.cursor = 'grab'; });
+}
+
+// Click on arc — play sine tone at that position, and add note if not too close to existing
+document.getElementById('customArcSvg').addEventListener('pointerdown', e => {
+  const svg = document.getElementById('customArcSvg');
+  const rect = svg.getBoundingClientRect();
+  const scaleX = 460/rect.width, scaleY = 250/rect.height;
+  const mx = (e.clientX - rect.left)*scaleX;
+  const my = (e.clientY - rect.top)*scaleY;
+  const dx = mx - ACX, dy = ACY - my;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+
+  // Compute cents from position even if outside strict arc band (for dot hits too)
+  let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  angle = Math.max(0, Math.min(180, angle));
+  const rawCents = (1 - angle/180) * 1200;
+
+  // Play sine tone at this exact cents position (unsnapped, for smooth preview)
+  const previewFreq = rootHz() * Math.pow(2, rawCents / 1200);
+  playSinePing(previewFreq);
+
+  // If click was on a dot, let drag handler take over — don't add a note
+  if (e.target.tagName === 'circle') return;
+
+  // Only add a note if click was within the arc band
+  if (dist < ACR - 35 || dist > ACR + 10) return;
+
+  const snapped = Math.round(rawCents / 25) * 25;
+  const cents = Math.max(25, Math.min(1175, snapped));
+  if (customNotes.some(n => Math.abs(n.cents - cents) < 13)) return; // too close to existing
+  customNotes.push({ cents, name: '' });
+  customNotes.sort((a,b) => a.cents - b.cents);
+  syncNoteRowsFromNotes();
+  drawArcDots();
+});
+
+function syncNoteRowsFromNotes() {
+  const container = document.getElementById('noteRows');
+  container.innerHTML = '';
+  customNotes.forEach((note, i) => {
+    const isRoot = note.cents === 0 || note.cents === 1200;
+    const row = document.createElement('div'); row.className = 'note-row';
+
+    const deg = document.createElement('span'); deg.className = 'note-row-deg';
+    deg.textContent = i === 0 ? '1' : (i === customNotes.length-1 && note.cents===1200 ? '8' : `${i+1}`);
+
+    const slider = document.createElement('input'); slider.type = 'range';
+    slider.min = 0; slider.max = 1200; slider.step = 25; slider.value = note.cents;
+    slider.disabled = isRoot;
+    slider.oninput = () => {
+      customNotes[i].cents = parseInt(slider.value);
+      centsInp.value = slider.value;
+      customNotes.sort((a,b)=>a.cents-b.cents);
+      syncNoteRowsFromNotes(); drawArcDots();
+    };
+
+    const centsInp = document.createElement('input'); centsInp.type = 'number';
+    centsInp.className = 'note-cents-inp'; centsInp.min = 0; centsInp.max = 1200;
+    centsInp.value = Math.round(note.cents); centsInp.disabled = isRoot;
+    centsInp.onchange = () => {
+      let v = Math.round(parseInt(centsInp.value)/25)*25;
+      v = Math.max(0, Math.min(1200, v));
+      customNotes[i].cents = v; slider.value = v; centsInp.value = v;
+      customNotes.sort((a,b)=>a.cents-b.cents);
+      syncNoteRowsFromNotes(); drawArcDots();
+    };
+    const cLabel = document.createElement('span');
+    cLabel.style.cssText = 'font-size:0.58rem;color:var(--muted);flex-shrink:0;';
+    cLabel.textContent = '¢';
+
+    const nameInp = document.createElement('input'); nameInp.type = 'text';
+    nameInp.className = 'note-name-inp'; nameInp.placeholder = isRoot ? 'Root' : `Note ${i+1}`;
+    nameInp.maxLength = 6; nameInp.value = note.name;
+    nameInp.oninput = () => { customNotes[i].name = nameInp.value; drawArcDots(); };
+
+    const del = document.createElement('button'); del.className = 'note-row-del'; del.textContent = '✕';
+    del.title = 'Remove note'; del.disabled = isRoot; del.style.opacity = isRoot ? '0.2' : '1';
+    del.onclick = () => { customNotes.splice(i,1); syncNoteRowsFromNotes(); drawArcDots(); };
+
+    row.appendChild(deg); row.appendChild(slider); row.appendChild(centsInp);
+    row.appendChild(cLabel); row.appendChild(nameInp); row.appendChild(del);
+    container.appendChild(row);
+  });
+}
+
+function openScaleBuilder(existing) {
+  editingScaleId = existing ? existing.id : null;
+  if (existing) {
+    document.getElementById('modalTitle').textContent = '✎ Edit Scale';
+    document.getElementById('customName').value = existing.name;
+    document.getElementById('customTrad').value = existing.trad;
+    customNotes = existing.cents.map((c,i) => ({ cents: c, name: existing.names?.[i] || '' }));
+  } else {
+    document.getElementById('modalTitle').textContent = '✦ Build Custom Scale';
+    document.getElementById('customName').value = '';
+    document.getElementById('customTrad').value = '';
+    // Start with root + perfect fifth + octave
+    customNotes = [
+      { cents: 0, name: '1' },
+      { cents: 700, name: '5' },
+      { cents: 1200, name: '8' },
+    ];
+  }
+  drawArcTicks();
+  drawArcDots();
+  syncNoteRowsFromNotes();
+  document.getElementById('scaleModal').classList.add('open');
+}
+
+function closeScaleBuilder() {
+  document.getElementById('scaleModal').classList.remove('open');
+}
+
+document.getElementById('newScaleBtn').onclick = () => openScaleBuilder(null);
+document.getElementById('modalClose').onclick = closeScaleBuilder;
+document.getElementById('modalCancel').onclick = closeScaleBuilder;
+document.getElementById('scaleModal').addEventListener('pointerdown', e => {
+  if (e.target === document.getElementById('scaleModal')) closeScaleBuilder();
+});
+
+document.getElementById('addNoteBtn').onclick = () => {
+  // Find a gap and insert in the middle
+  const sorted = [...customNotes].sort((a,b)=>a.cents-b.cents);
+  let best = 200, bestCents = 300;
+  for (let i = 0; i < sorted.length-1; i++) {
+    const gap = sorted[i+1].cents - sorted[i].cents;
+    if (gap > best) { best = gap; bestCents = Math.round((sorted[i].cents + sorted[i+1].cents)/2/25)*25; }
+  }
+  if (customNotes.some(n => Math.abs(n.cents - bestCents)<13)) bestCents += 50;
+  customNotes.push({ cents: Math.max(25,Math.min(1175,bestCents)), name: '' });
+  customNotes.sort((a,b)=>a.cents-b.cents);
+  syncNoteRowsFromNotes(); drawArcDots();
+};
+
+// Custom scales stored in memory
+let customScales = [];
+
+document.getElementById('modalSave').onclick = () => {
+  const name = document.getElementById('customName').value.trim() || 'My Scale';
+  const trad = document.getElementById('customTrad').value.trim() || 'Custom';
+  const sorted = [...customNotes].sort((a,b)=>a.cents-b.cents);
+  // Ensure octave at end
+  if (!sorted.find(n => n.cents === 1200)) sorted.push({ cents:1200, name: sorted[0]?.name||'1' });
+  const cents = sorted.map(n => n.cents);
+  const names = sorted.map((n,i) => n.name || `${i+1}`);
+
+  if (editingScaleId) {
+    // Update existing
+    const idx = customScales.findIndex(s => s.id === editingScaleId);
+    if (idx >= 0) {
+      customScales[idx] = { ...customScales[idx], name, trad, cents, names };
+      const si = SCALES.findIndex(s => s.id === editingScaleId);
+      if (si >= 0) SCALES[si] = customScales[idx];
+    }
+  } else {
+    const id = 'custom_' + Date.now();
+    const sc = { id, name, trad, region:'Custom', desc:`A custom scale: ${name}.`, cents, names, isCustom:true };
+    customScales.push(sc);
+    SCALES.push(sc);
+  }
+
+  buildRegions(); buildList(null);
+  const sc = SCALES.find(s => s.name === name && s.trad === trad) || SCALES[SCALES.length-1];
+  selectScale(sc);
+  closeScaleBuilder();
+};
+
+// ── Init ──
+buildRegions(); buildList(null); buildRootSel();
+drawSemitoneTicks();
+selectScale(SCALES[0]);
+</script>
+</body>
+</html>
